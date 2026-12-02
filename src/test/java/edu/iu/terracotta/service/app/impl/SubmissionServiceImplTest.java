@@ -14,9 +14,11 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.doAnswer;
@@ -914,16 +916,47 @@ public class SubmissionServiceImplTest extends BaseTest {
     }
 
     @Test
-    public void testSendsANewCommentWithTheScoreAndRemembersIt() throws ConnectionException, DataServiceException, ApiException, IOException, TerracottaConnectorException {
+    public void testSendsANewCommentWithTheScoreAndRemembersIt() throws Exception {
         when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
         QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
         when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), isNull(), eq(sha256("Question 1: Nice work")))).thenReturn(1);
 
         submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
 
         assertEquals("Question 1: Nice work", postedScore().getComment());
-        verify(submission).setLmsCommentHash(any(String.class));
-        verify(submissionRepository).save(submission);
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), null, sha256("Question 1: Nice work"));
+        // a save of the whole submission would fail when it's edited while the grade is sending
+        verify(submissionRepository, never()).save(submission);
+        verify(submission, never()).setLmsCommentHash(any());
+    }
+
+    // two sends of the same submission at once: the other one already changed the hash, and sent the comment
+    @Test
+    public void testDoesNotSendACommentAnotherSendAlreadySentToCanvas() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), any(), any())).thenReturn(0);
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertNull(postedScore().getComment());
+    }
+
+    @Test
+    public void testPutsTheCommentHashBackWhenPostingFails() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Good start"));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), any(), any())).thenReturn(1);
+        doThrow(new ConnectionException("Can't post scores")).when(advantageAgsService).postScore(any(), any(), any(), any(), any());
+
+        assertThrows(ConnectionException.class, () -> submissionService.sendSubmissionGradeToLmsWithLti(submission, false));
+
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), sha256("Question 1: Good start"), sha256("Question 1: Nice work"));
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), sha256("Question 1: Nice work"), sha256("Question 1: Good start"));
     }
 
     // Canvas adds each comment it receives as a new submission comment
@@ -937,7 +970,7 @@ public class SubmissionServiceImplTest extends BaseTest {
         submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
 
         assertNull(postedScore().getComment());
-        verify(submission, never()).setLmsCommentHash(any());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
     }
 
     // an LMS like Brightspace replaces the grade's feedback with each score, so it always gets the current comment
@@ -952,7 +985,7 @@ public class SubmissionServiceImplTest extends BaseTest {
         submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
 
         assertEquals("Question 1: Nice work", postedScore().getComment());
-        verify(submission, never()).setLmsCommentHash(any());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
     }
 
     @Test
@@ -963,7 +996,7 @@ public class SubmissionServiceImplTest extends BaseTest {
         submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
 
         assertNull(postedScore().getComment());
-        verify(submission, never()).setLmsCommentHash(any());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
     }
 
     // createNewSubmission: createIntegrationLaunchUrl swallows NoSubmissionsException

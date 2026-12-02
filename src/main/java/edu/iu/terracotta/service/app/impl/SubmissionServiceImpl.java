@@ -625,18 +625,29 @@ public class SubmissionServiceImpl implements SubmissionService {
         // that adds every comment it receives as a new one only gets a comment that changed since it
         // was last sent
         boolean lmsReplacesComment = advantageAgsService.replacesScoreComment(experiment.getPlatformDeployment());
-        boolean commentChanged = commentHash != null && !commentHash.equals(submission.getLmsCommentHash());
+        String sentCommentHash = submission.getLmsCommentHash();
+        boolean commentChanged = commentHash != null && !commentHash.equals(sentCommentHash);
+        // claimed before posting, so that of two sends of this submission at once only one sends a
+        // changed comment to an LMS that adds each comment it receives. The loaded submission is
+        // left as it was, so committing doesn't save the whole submission over a concurrent edit
+        boolean claimedComment = commentChanged
+            && submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), sentCommentHash, commentHash) == 1;
 
-        if (comment != null && (lmsReplacesComment || commentChanged)) {
+        if (comment != null && (lmsReplacesComment || claimedComment)) {
             score.setComment(comment);
         }
 
         apiClient.addLmsExtensions(score, submission, studentSubmission);
-        advantageAgsService.postScore(ltiTokenScore, ltiTokenResults, experiment.getLtiContextEntity(), lineitemId, score);
 
-        if (score.getComment() != null && commentChanged) {
-            submission.setLmsCommentHash(commentHash);
-            submissionRepository.save(submission);
+        try {
+            advantageAgsService.postScore(ltiTokenScore, ltiTokenResults, experiment.getLtiContextEntity(), lineitemId, score);
+        } catch (ConnectionException | TerracottaConnectorException | RuntimeException e) {
+            if (claimedComment) {
+                // the comment wasn't sent: the next send sends it
+                submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), commentHash, sentCommentHash);
+            }
+
+            throw e;
         }
     }
 
