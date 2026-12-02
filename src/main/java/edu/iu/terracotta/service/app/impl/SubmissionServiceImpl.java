@@ -62,6 +62,7 @@ import edu.iu.terracotta.service.app.AssessmentSubmissionService;
 import edu.iu.terracotta.service.app.QuestionSubmissionService;
 import edu.iu.terracotta.service.app.SubmissionCommentService;
 import edu.iu.terracotta.service.app.SubmissionService;
+import edu.iu.terracotta.service.app.async.LmsGradeSyncAsyncService;
 import edu.iu.terracotta.service.app.integrations.IntegrationLaunchService;
 import edu.iu.terracotta.service.app.integrations.IntegrationTokenService;
 import edu.iu.terracotta.service.caliper.CaliperService;
@@ -129,6 +130,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final SubmissionCommentService submissionCommentService;
     private final AssessmentSubmissionService assessmentSubmissionService;
     private final AdvantageAgsService advantageAgsService;
+    private final LmsGradeSyncAsyncService lmsGradeSyncAsyncService;
     private final CaliperService caliperService;
     private final ApiJwtService apiJwtService;
     private final IntegrationTokenService integrationTokenService;
@@ -266,7 +268,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         // only submit to LMS once after all submissions have been saved
         Submission submissionToSend = map.keySet().iterator().next();
         log.info("Sending updated grade to LMS for assessment ID: [{}] and participant ID: [{}]", submissionToSend.getAssessment().getAssessmentId(), submissionToSend.getParticipant().getParticipantId());
-        sendSubmissionGradeToLmsWithLti(submissionToSend, student);
+        lmsGradeSyncAsyncService.sendLater(submissionToSend, student);
     }
 
     @Override
@@ -453,7 +455,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         if (datesAllowed(submission.get().getDateSubmitted(), securedInfo)) {
             saveAndFlush(assessmentSubmissionService.gradeSubmission(submission.get(), new RegradeDetails()));
             caliperService.sendAssignmentSubmitted(submission.get(), securedInfo);
-            sendSubmissionGradeToLmsWithLti(submission.get(), student);
+            lmsGradeSyncAsyncService.sendLater(submission.get(), student);
         } else {
             throw new AssignmentDatesException("Error 128: LMS Assignment is locked, we can not generate/grade a submission with a date later than the lock date");
         }
@@ -548,33 +550,6 @@ public class SubmissionServiceImpl implements SubmissionService {
         sendSubmissionGradeToLmsWithLti(submission, studentSubmission, ltiTokenScore, ltiTokenResults);
     }
 
-    @Override
-    public void sendSubmissionGradesToLmsWithLti(List<Submission> submissions, boolean studentSubmission) throws ConnectionException, DataServiceException, ApiException, IOException, TerracottaConnectorException {
-        Map<Long, LtiToken> scoreTokensByPlatformDeploymentId = new HashMap<>();
-        Map<Long, LtiToken> resultsTokensByPlatformDeploymentId = new HashMap<>();
-
-        for (Submission submission : submissions) {
-            PlatformDeployment platformDeployment = submission.getAssessment().getTreatment().getAssignment().getExposure().getExperiment().getPlatformDeployment();
-            long platformDeploymentId = platformDeployment.getKeyId();
-
-            LtiToken ltiTokenScore = scoreTokensByPlatformDeploymentId.get(platformDeploymentId);
-
-            if (ltiTokenScore == null) {
-                ltiTokenScore = advantageAgsService.getToken(LtiAgsScope.SCORES, platformDeployment);
-                scoreTokensByPlatformDeploymentId.put(platformDeploymentId, ltiTokenScore);
-            }
-
-            LtiToken ltiTokenResults = resultsTokensByPlatformDeploymentId.get(platformDeploymentId);
-
-            if (ltiTokenResults == null) {
-                ltiTokenResults = advantageAgsService.getToken(LtiAgsScope.RESULTS, platformDeployment);
-                resultsTokensByPlatformDeploymentId.put(platformDeploymentId, ltiTokenResults);
-            }
-
-            sendSubmissionGradeToLmsWithLti(submission, studentSubmission, ltiTokenScore, ltiTokenResults);
-        }
-    }
-
     private void sendSubmissionGradeToLmsWithLti(Submission submission, boolean studentSubmission, LtiToken ltiTokenScore, LtiToken ltiTokenResults) throws ConnectionException, DataServiceException, ApiException, IOException, TerracottaConnectorException {
         //We need, the assignment, and the iss configuration...
         Assessment assessment = submission.getAssessment();
@@ -641,14 +616,30 @@ public class SubmissionServiceImpl implements SubmissionService {
 
         try {
             advantageAgsService.postScore(ltiTokenScore, ltiTokenResults, experiment.getLtiContextEntity(), lineitemId, score);
-        } catch (ConnectionException | TerracottaConnectorException | RuntimeException e) {
-            if (claimedComment) {
-                // the comment wasn't sent: the next send sends it
-                submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), commentHash, sentCommentHash);
-            }
+        } catch (ConnectionException | TerracottaConnectorException e) {
+            forgetLineItemId(assignment);
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
+
+            throw e;
+        } catch (RuntimeException e) {
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
 
             throw e;
         }
+    }
+
+    // a claimed comment that wasn't sent: puts the hash back, so the next send sends it
+    private void releaseLmsComment(boolean claimedComment, Submission submission, String commentHash, String sentCommentHash) {
+        if (claimedComment) {
+            submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), commentHash, sentCommentHash);
+        }
+    }
+
+    @Override
+    public boolean hasUnsentLmsComment(Submission submission) {
+        String comment = gradeComment(submission);
+
+        return comment != null && !sha256(comment).equals(submission.getLmsCommentHash());
     }
 
     /**
@@ -1027,7 +1018,17 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
     }
 
+    /**
+     * The AGS line item an assignment's grades go to. Listing a course's line items can be slow
+     * (it's every gradebook column, page by page), so the one found is saved on the assignment
+     * with the resource link it was found for, and used while that link stays the same.
+     */
     private String lineItemId(Assignment assignment) throws ConnectionException, TerracottaConnectorException {
+        if (StringUtils.isNotBlank(assignment.getLmsLineItemId())
+                && StringUtils.equals(assignment.getLmsLineItemResourceLinkId(), assignment.getResourceLinkId())) {
+            return assignment.getLmsLineItemId();
+        }
+
         Experiment experiment = assignment.getExposure().getExperiment();
         // deepcode ignore Ssrf: the token URL is the OAuth2 token endpoint of the stored PlatformDeployment, only admins configure it
         LtiToken ltiToken = advantageAgsService.getToken(LtiAgsScope.LINEITEMS, experiment.getPlatformDeployment());
@@ -1035,12 +1036,29 @@ public class SubmissionServiceImpl implements SubmissionService {
         LineItems lineItems = advantageAgsService.getLineItems(ltiToken, experiment.getLtiContextEntity());
 
         for (LineItem lineItem : lineItems.getLineItemList()) {
-            if (lineItem.getResourceLinkId().equals(assignment.getResourceLinkId())) {
+            // a gradebook column added by hand in the LMS has no resource link
+            if (assignment.getResourceLinkId() != null && assignment.getResourceLinkId().equals(lineItem.getResourceLinkId())) {
+                // saved with one statement, and the loaded assignment is left as it was so that
+                // committing this transaction doesn't save it too: several grades for this
+                // assignment can be sending at once (see AssignmentRepository.saveLmsLineItem)
+                assignmentRepository.saveLmsLineItem(assignment.getAssignmentId(), lineItem.getId(), assignment.getResourceLinkId());
+
                 return lineItem.getId();
             }
         }
 
         return null;
+    }
+
+    // when posting a score fails, the saved line item is forgotten and the next send looks it up
+    // again: the column may have been deleted and added again in the LMS. The failure can't be
+    // told apart from a timeout here, and looking it up once more costs one listing
+    private void forgetLineItemId(Assignment assignment) {
+        if (assignment.getLmsLineItemId() == null) {
+            return;
+        }
+
+        assignmentRepository.forgetLmsLineItem(assignment.getAssignmentId(), assignment.getLmsLineItemId());
     }
 
     private void createIntegrationLaunchUrl(Submission submission) {

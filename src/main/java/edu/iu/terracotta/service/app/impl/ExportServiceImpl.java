@@ -101,9 +101,9 @@ import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -165,14 +165,19 @@ public class ExportServiceImpl implements ExportService {
     @Value("${experiment.data.export.local.path.root}")
     private String experimentDataExportLocalPathRoot;
 
-    private long consentedParticipantsCount;
-    private List<Assignment> assignments;
-    private List<ExposureGroupCondition> exposureGroupConditions;
-    private List<Treatment> treatments;
-    private List<Message> messages = new ArrayList<>();
-    private List<MessageLog> messageLogs = new ArrayList<>();
     private DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern(DATE_FORMAT);
-    private SimpleDateFormat simpleDateFormatter = new SimpleDateFormat(DATE_FORMAT);
+
+    /*
+     * One export's data, kept per call and not in fields: this service is a shared singleton
+     * and exports run concurrently, so fields would leak one export's data into another's
+     */
+    record ExportData(
+        List<ExposureGroupCondition> exposureGroupConditions,
+        List<Assignment> assignments,
+        List<Treatment> treatments,
+        List<Message> messages,
+        List<MessageLog> messageLogs
+    ) {}
 
     @Override
     public Map<String, String> getFiles(long experimentId, SecuredInfo securedInfo)
@@ -180,7 +185,7 @@ public class ExportServiceImpl implements ExportService {
         /*
          * Prepare the datasets that will be utilized multiple times
          */
-        prepareData(experimentId, securedInfo);
+        ExportData exportData = prepareData(experimentId, securedInfo);
 
         /*
          * Mapping: filename => temporary_file_path (/tmp/data.csv)
@@ -189,6 +194,7 @@ public class ExportServiceImpl implements ExportService {
 
         int page = 0;
         long participantCount = 0;
+        long consentedParticipantsCount = 0;
         List<Participant> participants = participantRepository.findByExperiment_ExperimentId(experimentId, PageRequest.of(page, exportBatchSize));
 
         while (CollectionUtils.isNotEmpty(participants)) {
@@ -203,7 +209,7 @@ public class ExportServiceImpl implements ExportService {
                 .count();
 
             // participant_treatment.csv
-            handleParticipantTreatmentCsv(participants, files);
+            handleParticipantTreatmentCsv(participants, exportData, files);
 
             // participants.csv
             handleParticpantsCsv(participants, files);
@@ -213,13 +219,13 @@ public class ExportServiceImpl implements ExportService {
         }
 
         // treatment.csv
-        handleTreatmentCsv(files);
+        handleTreatmentCsv(exportData, files);
 
         // experiment.csv
         handleExperimentCsv(experimentId, participantCount, consentedParticipantsCount, files);
 
         // outcomes.csv
-        handleOutcomesCsv(experimentId, securedInfo, files);
+        handleOutcomesCsv(experimentId, securedInfo, exportData, files);
 
         // submissions.csv
         handleSubmissionsCsv(experimentId, files);
@@ -236,17 +242,17 @@ public class ExportServiceImpl implements ExportService {
         // handle messages CSVs only if messaging feature is enabled
         if (featureService.isFeatureEnabled(FeatureType.MESSAGING, securedInfo.getPlatformDeploymentId())) {
             // messages.csv
-            handleMessagesCsv(experimentId, securedInfo.getLmsCourseId(), files);
+            handleMessagesCsv(experimentId, securedInfo.getLmsCourseId(), exportData, files);
 
             // message_content.csv
-            handleMessageContentCsv(experimentId, securedInfo.getLmsCourseId(), files);
+            handleMessageContentCsv(experimentId, securedInfo.getLmsCourseId(), exportData, files);
 
             // message_conditions.csv
-            handleMessageConditionsCsv(experimentId, securedInfo.getLmsCourseId(), files);
+            handleMessageConditionsCsv(experimentId, securedInfo.getLmsCourseId(), exportData, files);
         }
 
         // events.json
-        if (isEventExportAllowed()) {
+        if (isEventExportAllowed(consentedParticipantsCount)) {
             getJsonFiles(experimentId, files);
         }
 
@@ -283,7 +289,7 @@ public class ExportServiceImpl implements ExportService {
         }
     }
 
-    private void handleOutcomesCsv(long experimentId,  SecuredInfo securedInfo, Map<String, String> files)
+    private void handleOutcomesCsv(long experimentId, SecuredInfo securedInfo, ExportData exportData, Map<String, String> files)
             throws ApiException, IOException, ParticipantNotUpdatedException, ExperimentNotMatchingException, OutcomeNotMatchingException, NumberFormatException, TerracottaConnectorException {
         int outcomesPage = 0;
         List<Outcome> outcomes = outcomeRepository.findByExposure_Experiment_ExperimentId(experimentId, PageRequest.of(outcomesPage, exportBatchSize)).getContent();
@@ -321,6 +327,7 @@ public class ExportServiceImpl implements ExportService {
                         if (outcomeScore.getParticipant().getGroup() != null) {
                             // participant has been assigned to a group; get exposure group condition
                             Optional<ExposureGroupCondition> exposureGroupCondition = findExposureGroupConditionByGroupIdAndExposureId(
+                                exportData,
                                 outcomeScore.getParticipant().getGroup().getGroupId(),
                                 outcomeScore.getOutcome().getExposure().getExposureId()
                             );
@@ -361,7 +368,7 @@ public class ExportServiceImpl implements ExportService {
         }
     }
 
-    private void handleParticipantTreatmentCsv(List<Participant> participants, Map<String, String> files) throws IOException {
+    private void handleParticipantTreatmentCsv(List<Participant> participants, ExportData exportData, Map<String, String> files) throws IOException {
         Path path;
         boolean writeHeader = false;
 
@@ -386,11 +393,11 @@ public class ExportServiceImpl implements ExportService {
             Map<Long, Map<Long, Float>> scoresByAssessmentIdThenParticipantId = new HashMap<>();
 
             consentedParticipants.forEach(participant ->
-                CollectionUtils.emptyIfNull(findExposureGroupConditionByGroupId(participant.getGroup().getGroupId())).stream()
+                CollectionUtils.emptyIfNull(findExposureGroupConditionByGroupId(exportData, participant.getGroup().getGroupId())).stream()
                     .forEach(egc ->
-                        CollectionUtils.emptyIfNull(findAssignmentsByExposureIdAndActive(egc.getExposure().getExposureId())).stream()
+                        CollectionUtils.emptyIfNull(findAssignmentsByExposureIdAndActive(exportData, egc.getExposure().getExposureId())).stream()
                             .forEach(assignment ->
-                                CollectionUtils.emptyIfNull(findTreatmentByConditionIdAndAssignmentId(egc.getCondition().getConditionId(), assignment.getAssignmentId())).stream()
+                                CollectionUtils.emptyIfNull(findTreatmentByConditionIdAndAssignmentId(exportData, egc.getCondition().getConditionId(), assignment.getAssignmentId())).stream()
                                     .forEach(treatment ->
                                         writer.writeNext(
                                             new String[] {
@@ -401,7 +408,7 @@ public class ExportServiceImpl implements ExportService {
                                                 assignment.getAssignmentId().toString(),
                                                 assignment.getLmsAssignmentId().toString(),
                                                 assignment.getTitle(),
-                                                assignment.getDueDate() != null ? simpleDateFormatter.format(assignment.getDueDate()) : NA,
+                                                assignment.getDueDate() != null ? formatDate(assignment.getDueDate()) : NA,
                                                 treatment.getTreatmentId().toString(),
                                                 treatment.getAssessment().getMultipleSubmissionScoringScheme().toString(),
                                                 calculateAttemptsAllowed(treatment.getAssessment().getNumOfSubmissions()),
@@ -416,14 +423,14 @@ public class ExportServiceImpl implements ExportService {
     }
 
     // one row per treatment of each active assignment, so researchers can see what each condition was asked to do
-    private void handleTreatmentCsv(Map<String, String> files) throws IOException {
+    private void handleTreatmentCsv(ExportData exportData, Map<String, String> files) throws IOException {
         Path path = createTempFile();
         files.put(TreatmentCsv.FILENAME, path.toString());
 
         try (CSVWriter writer = createCsvFileWriter(path)) {
             writer.writeNext(TreatmentCsv.getHeaderRow());
 
-            CollectionUtils.emptyIfNull(treatments).stream()
+            CollectionUtils.emptyIfNull(exportData.treatments()).stream()
                 .filter(treatment -> BooleanUtils.isNotTrue(treatment.getAssignment().getSoftDeleted()))
                 .sorted(
                     Comparator.comparing((Treatment treatment) -> treatment.getAssignment().getExposure().getExposureId())
@@ -437,7 +444,7 @@ public class ExportServiceImpl implements ExportService {
                     writer.writeNext(
                         new String[] {
                             assignment.getTitle(),
-                            assignment.getDueDate() != null ? simpleDateFormatter.format(assignment.getDueDate()) : NA,
+                            assignment.getDueDate() != null ? formatDate(assignment.getDueDate()) : NA,
                             assignment.getLmsAssignmentId() != null ? assignment.getLmsAssignmentId() : NA,
                             assignment.getAssignmentId().toString(),
                             treatment.getTreatmentId().toString(),
@@ -727,14 +734,14 @@ public class ExportServiceImpl implements ExportService {
         }
     }
 
-    private void handleMessagesCsv(long experimentId, String courseId, Map<String, String> files) throws IOException {
+    private void handleMessagesCsv(long experimentId, String courseId, ExportData exportData, Map<String, String> files) throws IOException {
         Path path = createTempFile();
         files.put(MessagesCsv.FILENAME, path.toString());
 
         try (CSVWriter writer = createCsvFileWriter(path)) {
             writer.writeNext(MessagesCsv.getHeaderRow());
 
-            if (CollectionUtils.isEmpty(messageLogs)) {
+            if (CollectionUtils.isEmpty(exportData.messageLogs())) {
                 return;
             }
 
@@ -749,7 +756,7 @@ public class ExportServiceImpl implements ExportService {
                 participants = participantRepository.findByExperiment_ExperimentId(experimentId, PageRequest.of(page, exportBatchSize));
             }
 
-            messageLogs.stream()
+            exportData.messageLogs().stream()
                 .forEach(
                     messageLog -> {
                         Participant participant = participantsByUserId.get(messageLog.getRecipient().getUserId());
@@ -776,19 +783,19 @@ public class ExportServiceImpl implements ExportService {
         }
     }
 
-    private void handleMessageContentCsv(long experimentId, String courseId, Map<String, String> files) throws IOException {
+    private void handleMessageContentCsv(long experimentId, String courseId, ExportData exportData, Map<String, String> files) throws IOException {
         Path path = createTempFile();
         files.put(MessageContentCsv.FILENAME, path.toString());
 
         try (CSVWriter writer = createCsvFileWriter(path)) {
             writer.writeNext(MessageContentCsv.getHeaderRow());
 
-            if (CollectionUtils.isEmpty(messages)) {
+            if (CollectionUtils.isEmpty(exportData.messages())) {
                 return;
             }
 
 
-            messages.stream()
+            exportData.messages().stream()
                 .forEach(
                     message -> {
                         writer.writeNext(new String[] {
@@ -802,18 +809,18 @@ public class ExportServiceImpl implements ExportService {
         }
     }
 
-    private void handleMessageConditionsCsv(long experimentId, String courseId, Map<String, String> files) throws IOException {
+    private void handleMessageConditionsCsv(long experimentId, String courseId, ExportData exportData, Map<String, String> files) throws IOException {
         Path path = createTempFile();
         files.put(MessageConditions.FILENAME, path.toString());
 
         try (CSVWriter writer = createCsvFileWriter(path)) {
             writer.writeNext(MessageConditions.getHeaderRow());
 
-            if (CollectionUtils.isEmpty(messages)) {
+            if (CollectionUtils.isEmpty(exportData.messages())) {
                 return;
             }
 
-            messages.stream()
+            exportData.messages().stream()
                 .forEach(
                     message -> {
                         message.getRuleSets().stream()
@@ -973,23 +980,22 @@ public class ExportServiceImpl implements ExportService {
         return new CSVWriter(new FileWriter(new File(path.toString()), append));
     }
 
-    private void prepareData(long experimentId, SecuredInfo securedInfo) {
-        consentedParticipantsCount = 0l;
-        exposureGroupConditions = exposureGroupConditionRepository.findByCondition_Experiment_ExperimentId(experimentId);
-        assignments = assignmentRepository.findByExposure_Experiment_ExperimentId(experimentId);
-        treatments = treatmentRepository.findByCondition_Experiment_ExperimentIdOrderByCondition_ConditionIdAsc(experimentId);
+    private ExportData prepareData(long experimentId, SecuredInfo securedInfo) {
+        List<ExposureGroupCondition> exposureGroupConditions = exposureGroupConditionRepository.findByCondition_Experiment_ExperimentId(experimentId);
+        List<Assignment> assignments = assignmentRepository.findByExposure_Experiment_ExperimentId(experimentId);
+        List<Treatment> treatments = treatmentRepository.findByCondition_Experiment_ExperimentIdOrderByCondition_ConditionIdAsc(experimentId);
         List<MessageContainer> messageContainers = containerRepository.findAllByExposure_Experiment_ExperimentIdAndOwner_LmsUserId(experimentId, securedInfo.getLmsUserId());
 
-        List<Message> allMessages = CollectionUtils.emptyIfNull(messageContainers).stream()
+        List<Message> messages = CollectionUtils.emptyIfNull(messageContainers).stream()
             .flatMap(mc -> mc.getMessages().stream())
             .toList();
-        messages.addAll(allMessages);
-        messageLogs.addAll(messageLogRepository.findAllByMessage_IdIn(
-            allMessages.stream().map(Message::getId).toList()
-        ));
+        List<MessageLog> messageLogs = messageLogRepository.findAllByMessage_IdIn(
+            messages.stream().map(Message::getId).toList()
+        );
+        ExportData exportData = new ExportData(exposureGroupConditions, assignments, treatments, messages, messageLogs);
 
         if (CollectionUtils.isEmpty(assignments)) {
-            return;
+            return exportData;
         }
 
         LtiUserEntity ltiUserEntity = ltiUserRepository.findFirstByUserKeyAndPlatformDeployment_KeyId(securedInfo.getUserId(), securedInfo.getPlatformDeploymentId());
@@ -1004,36 +1010,43 @@ public class ExportServiceImpl implements ExportService {
                     }
                 }
             );
+
+        return exportData;
     }
 
-    private List<ExposureGroupCondition> findExposureGroupConditionByGroupId(long groupId) {
-        return exposureGroupConditions.stream()
+    private List<ExposureGroupCondition> findExposureGroupConditionByGroupId(ExportData exportData, long groupId) {
+        return CollectionUtils.emptyIfNull(exportData.exposureGroupConditions()).stream()
             .filter(exposureGroupCondition -> exposureGroupCondition.getGroup().getGroupId().equals(groupId))
             .toList();
     }
 
-    private Optional<ExposureGroupCondition> findExposureGroupConditionByGroupIdAndExposureId(long groupId, long exposureId) {
-        return exposureGroupConditions.stream()
+    private Optional<ExposureGroupCondition> findExposureGroupConditionByGroupIdAndExposureId(ExportData exportData, long groupId, long exposureId) {
+        return CollectionUtils.emptyIfNull(exportData.exposureGroupConditions()).stream()
             .filter(exposureGroupCondition -> exposureGroupCondition.getGroup().getGroupId().equals(groupId))
             .filter(exposureGroupCondition -> exposureGroupCondition.getExposure().getExposureId().equals(exposureId))
             .findFirst();
     }
 
-    private List<Assignment> findAssignmentsByExposureIdAndActive(long exposureId) {
-        return assignments.stream()
+    private List<Assignment> findAssignmentsByExposureIdAndActive(ExportData exportData, long exposureId) {
+        return CollectionUtils.emptyIfNull(exportData.assignments()).stream()
             .filter(assignment -> BooleanUtils.isNotTrue(assignment.getSoftDeleted()))
             .filter(assignment -> assignment.getExposure().getExposureId().equals(exposureId))
             .toList();
     }
 
-    private List<Treatment> findTreatmentByConditionIdAndAssignmentId(long conditionId, long assignmentId) {
-        return treatments.stream()
+    private List<Treatment> findTreatmentByConditionIdAndAssignmentId(ExportData exportData, long conditionId, long assignmentId) {
+        return CollectionUtils.emptyIfNull(exportData.treatments()).stream()
             .filter(treatment -> treatment.getCondition().getConditionId().equals(conditionId))
             .filter(treatment -> treatment.getAssignment().getAssignmentId().equals(assignmentId))
             .toList();
     }
 
-    private boolean isEventExportAllowed() {
+    // SimpleDateFormat isn't thread-safe, so each use gets its own
+    private String formatDate(Date date) {
+        return new SimpleDateFormat(DATE_FORMAT).format(date);
+    }
+
+    private boolean isEventExportAllowed(long consentedParticipantsCount) {
         return eventsOutputEnabled && consentedParticipantsCount <= eventsOutputParticipantThreshold;
     }
 
