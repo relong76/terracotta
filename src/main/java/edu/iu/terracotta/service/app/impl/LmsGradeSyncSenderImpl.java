@@ -1,6 +1,7 @@
 package edu.iu.terracotta.service.app.impl;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,14 +37,42 @@ public class LmsGradeSyncSenderImpl implements LmsGradeSyncSender {
             return;
         }
 
+        List<Submission> submittedAttempts = submittedAttempts(submission);
+        Submission latestAttempt = submittedAttempts.isEmpty() ? submission : submittedAttempts.getLast();
+
         try {
+            // graders' comments are kept per attempt and go with that attempt's score: an earlier
+            // attempt whose comment changed is sent too, before the latest one, so the LMS ends up
+            // with the latest attempt's details
+            for (Submission attempt : submittedAttempts) {
+                if (attempt != latestAttempt && submissionService.hasUnsentLmsComment(attempt)) {
+                    // deepcode ignore Ssrf: grades go to the AGS line item and token endpoints of the platform, which come from the stored PlatformDeployment and the verified LTI launch claims, never from this request
+                    submissionService.sendSubmissionGradeToLmsWithLti(attempt, student);
+                    log.info("Sent the grade and comment for submission ID: [{}] to the LMS", attempt.getSubmissionId());
+                }
+            }
+
             // deepcode ignore Ssrf: grades go to the AGS line item and token endpoints of the platform, which come from the stored PlatformDeployment and the verified LTI launch claims, never from this request
-            submissionService.sendSubmissionGradeToLmsWithLti(submission, student);
-            log.info("Sent the grade for submission ID: [{}] to the LMS", submissionId);
+            submissionService.sendSubmissionGradeToLmsWithLti(latestAttempt, student);
+            log.info("Sent the grade for submission ID: [{}] to the LMS", latestAttempt.getSubmissionId());
         } catch (DataServiceException | ApiException | TerracottaConnectorException e) {
             // e.g. the assignment isn't linked to an LMS assignment: trying again won't help
-            log.error("Can't send the grade for submission ID: [{}] to the LMS", submissionId, e);
+            log.error("Can't send the grade for submission ID: [{}] to the LMS", latestAttempt.getSubmissionId(), e);
         }
+    }
+
+    /**
+     * The student's submitted attempts at this assessment, oldest first. The LMS keeps one grade
+     * per student per assignment, and its score is worked out across all of their attempts, so it
+     * goes with their latest submitted attempt's details (its submitted date and whether it still
+     * needs grading) whichever attempt changed. An attempt that was never submitted is sent as it
+     * is, as before.
+     */
+    private List<Submission> submittedAttempts(Submission submission) {
+        return submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(
+            submission.getParticipant().getParticipantId(),
+            submission.getAssessment().getAssessmentId()
+        );
     }
 
 }

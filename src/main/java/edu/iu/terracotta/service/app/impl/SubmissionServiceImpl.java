@@ -635,6 +635,13 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
     }
 
+    @Override
+    public boolean hasUnsentLmsComment(Submission submission) {
+        String comment = gradeComment(submission);
+
+        return comment != null && !sha256(comment).equals(submission.getLmsCommentHash());
+    }
+
     /**
      * The graders' comments on this attempt, as the plain text sent with its score: one paragraph per
      * question that has a comment, numbered as the student saw the questions. Null when there are none.

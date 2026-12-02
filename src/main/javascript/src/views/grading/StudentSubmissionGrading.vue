@@ -1131,6 +1131,15 @@ const saveExit = async () => {
     }
   );
 
+  // the attempts this save changes, noted before the flags are cleared below: only those are
+  // reported (each report regrades the attempt and sends the student's grade to the LMS)
+  const changedSubmissionIds = new Set(
+    attempts.value
+      .filter(attempt => attempt.typeChanged || attempt.calculatedGrade.touched || attempt.overrideGrade.touched ||
+        Object.values(attempt.comments || {}).some(commentChanged))
+      .map(attempt => attempt.submissionId)
+  );
+
   attempts.value.forEach(attempt => {
     attempt.typeChanged = false;
     attempt.calculatedGrade.touched = false;
@@ -1178,6 +1187,10 @@ const saveExit = async () => {
 
       // before the grade is reported: sending it to the LMS sends these comments with it
       await saveComments(attempt);
+
+      if (!changedSubmissionIds.has(attempt.submissionId)) {
+        continue;
+      }
 
       await reportStep({
         experimentId: experimentId.value,

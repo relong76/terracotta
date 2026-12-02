@@ -970,6 +970,31 @@ public class SubmissionServiceImplTest extends BaseTest {
     }
 
     @Test
+    public void testHasUnsentLmsCommentForAChangedComment() throws Exception {
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: An older comment"));
+
+        assertTrue(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
+    public void testHasNoUnsentLmsCommentOnceItWasSent() throws Exception {
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Nice work"));
+
+        assertFalse(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
+    public void testHasNoUnsentLmsCommentWithoutComments() {
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(Collections.emptyList());
+
+        assertFalse(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
     public void testGradeCommentIsNullWithoutComments() {
         when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(Collections.emptyList());
 
