@@ -600,9 +600,15 @@ public class SubmissionServiceImpl implements SubmissionService {
         // that adds every comment it receives as a new one only gets a comment that changed since it
         // was last sent
         boolean lmsReplacesComment = advantageAgsService.replacesScoreComment(experiment.getPlatformDeployment());
-        boolean commentChanged = commentHash != null && !commentHash.equals(submission.getLmsCommentHash());
+        String sentCommentHash = submission.getLmsCommentHash();
+        boolean commentChanged = commentHash != null && !commentHash.equals(sentCommentHash);
+        // claimed before posting, so that of two sends of this submission at once only one sends a
+        // changed comment to an LMS that adds each comment it receives. The loaded submission is
+        // left as it was, so committing doesn't save the whole submission over a concurrent edit
+        boolean claimedComment = commentChanged
+            && submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), sentCommentHash, commentHash) == 1;
 
-        if (comment != null && (lmsReplacesComment || commentChanged)) {
+        if (comment != null && (lmsReplacesComment || claimedComment)) {
             score.setComment(comment);
         }
 
@@ -612,13 +618,20 @@ public class SubmissionServiceImpl implements SubmissionService {
             advantageAgsService.postScore(ltiTokenScore, ltiTokenResults, experiment.getLtiContextEntity(), lineitemId, score);
         } catch (ConnectionException | TerracottaConnectorException e) {
             forgetLineItemId(assignment);
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
+
+            throw e;
+        } catch (RuntimeException e) {
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
 
             throw e;
         }
+    }
 
-        if (score.getComment() != null && commentChanged) {
-            submission.setLmsCommentHash(commentHash);
-            submissionRepository.save(submission);
+    // a claimed comment that wasn't sent: puts the hash back, so the next send sends it
+    private void releaseLmsComment(boolean claimedComment, Submission submission, String commentHash, String sentCommentHash) {
+        if (claimedComment) {
+            submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), commentHash, sentCommentHash);
         }
     }
 
