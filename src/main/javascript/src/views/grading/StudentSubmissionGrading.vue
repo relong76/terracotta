@@ -494,7 +494,6 @@ const isSaving = ref(false);
 const experiment = computed(() => experimentStore.experiment);
 const participants = computed(() => participantsStore.participants);
 const assessment = computed(() => assessmentStore.assessment);
-const studentResponse = computed(() => submissionsStore.studentResponse);
 const questionPages = computed(() => assessmentStore.questionPages);
 const configurations = computed(() => configurationStore.get);
 
@@ -556,8 +555,8 @@ const downloadAnswerFileSubmission = payload => submissionsStore.downloadAnswerF
 const fetchAssessment = payload => assessmentStore.fetchAssessment(payload);
 
 // ---------------- RESPONSES ----------------
-const studentResponseForQuestionId = questionId => {
-  const res = currentAttempt.value.studentResponse?.filter(r => r.questionId === questionId);
+const studentResponseForQuestionId = (questionId, attempt = currentAttempt.value) => {
+  const res = attempt.studentResponse?.filter(r => r.questionId === questionId);
   return res?.length ? res[0] : { answerSubmissionDtoList: [] };
 };
 
@@ -585,12 +584,12 @@ const getScoreType = computed(() =>
   currentAttempt.value?.gradeOverridden ? "override" : "calculated"
 );
 
-const updateCalculatedGrade = () => {
-  currentAttempt.value.calculatedGrade.grade = 0;
-  Object.values(currentAttempt.value.questionScoreMap || {})
+const updateCalculatedGrade = (attempt = currentAttempt.value) => {
+  attempt.calculatedGrade.grade = 0;
+  Object.values(attempt.questionScoreMap || {})
     .filter(v => v !== null)
     .filter(v => !Number.isNaN(Number(v)))
-    .forEach(v => { currentAttempt.value.calculatedGrade.grade += Number(v); });
+    .forEach(v => { attempt.calculatedGrade.grade += Number(v); });
 };
 
 const changeScoreType = () => {
@@ -943,8 +942,9 @@ const downloadFileResponse = async fileResponse => {
 };
 
 // short answer and file questions the student answered get a comment box, holding the comment saved
-// on that response (the first, if there are several)
-const loadComments = () => {
+// on that response (the first, if there are several). Read from the given attempt, which may no longer
+// be the selected one when its responses arrive
+const loadComments = (attempt = currentAttempt.value) => {
   const comments = {};
 
   for (const question of gradableQuestions.value) {
@@ -952,7 +952,7 @@ const loadComments = () => {
       continue;
     }
 
-    const response = studentResponseForQuestionId(question.questionId);
+    const response = studentResponseForQuestionId(question.questionId, attempt);
 
     if (!response.questionSubmissionId) {
       continue;
@@ -1023,27 +1023,48 @@ const saveComments = async attempt => {
   }
 };
 
+// attempts whose responses are being fetched, so reselecting one mid-load doesn't
+// start a second fetch for it. Keyed by attempt object rather than submission id so
+// onMounted's reload isn't skipped while a fetch for the throwaway default attempt runs
+const loadingAttempts = new WeakSet();
+
 const loadSubmissionResponses = async submissionId => {
-  if (currentAttempt.value.loaded) {
+  // capture the attempt before the await: the instructor can switch attempts while
+  // it loads, and the response must land on the attempt it was fetched for
+  const attempt = currentAttempt.value;
+
+  if (attempt.loaded || loadingAttempts.has(attempt)) {
     return;
   }
 
-  await fetchStudentResponse([
-    experiment.value.experimentId,
-    conditionId.value,
-    treatmentId.value,
-    assessmentId.value,
-    submissionId
-  ]);
+  loadingAttempts.add(attempt);
 
-  currentAttempt.value.studentResponse =
-    studentResponse.value;
+  let data;
+
+  try {
+    data = await fetchStudentResponse([
+      experiment.value.experimentId,
+      conditionId.value,
+      treatmentId.value,
+      assessmentId.value,
+      submissionId
+    ]);
+  } finally {
+    loadingAttempts.delete(attempt);
+  }
+
+  // a failed fetch leaves the attempt unloaded so selecting it again retries
+  if (!data) {
+    return;
+  }
+
+  attempt.studentResponse = data;
 
   const questionScoreMap = {};
 
   for (const question of gradableQuestions.value) {
     const questionId = question.questionId;
-    const response = studentResponseForQuestionId(questionId);
+    const response = studentResponseForQuestionId(questionId, attempt);
     const alteredGrade = response.alteredGrade;
     const calculatedPoints = response.calculatedPoints;
 
@@ -1059,29 +1080,32 @@ const loadSubmissionResponses = async submissionId => {
     }
   }
 
-  currentAttempt.value.questionScoreMap =
+  attempt.questionScoreMap =
     questionScoreMap;
 
-  currentAttempt.value.comments = loadComments();
+  attempt.comments = loadComments(attempt);
 
-  updateCalculatedGrade();
+  updateCalculatedGrade(attempt);
 
-  let sum = 0;
+  if (attempt === currentAttempt.value) {
+    let sum = 0;
 
-  Object.keys(
-    currentAttempt.value.questionScoreMap || {}
-  ).forEach(questionId => {
-    if (isSameAssessmentQuestion(questionId)) {
-      sum += Number(
-        currentAttempt.value.questionScoreMap[
-          questionId
-        ] || 0
-      );
-    }
-  });
+    Object.keys(
+      attempt.questionScoreMap || {}
+    ).forEach(questionId => {
+      if (isSameAssessmentQuestion(questionId)) {
+        sum += Number(
+          attempt.questionScoreMap[
+            questionId
+          ] || 0
+        );
+      }
+    });
 
-  maxPoints.value = sum;
-  currentAttempt.value.loaded = true;
+    maxPoints.value = sum;
+  }
+
+  attempt.loaded = true;
 };
 
 const saveExit = async () => {
