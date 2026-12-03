@@ -370,6 +370,7 @@ public class ExperimentImportAsyncServiceImpl implements ExperimentImportAsyncSe
                 .ltiContextEntity(experimentImport.getContext())
                 .participationType(export.getExperiment().getParticipationType())
                 .platformDeployment(experimentImport.getOwner().getPlatformDeployment())
+                .showConsentToPending(!Boolean.FALSE.equals(export.getExperiment().getShowConsentToPending()))
                 .title(title)
                 .build()
         );

@@ -557,6 +557,22 @@ public class ParticipantServiceImplTest extends BaseTest {
         assertTrue(participantService.isConsentPending(1L, securedInfo));
     }
 
+    // the instructor turned off showing the form before assignments: it's only answered from the
+    // consent assignment, and the LMS isn't asked whether that's published
+    @Test
+    public void testConsentIsntPendingWhenTheFormIsntShownBeforeAssignments() throws ApiException, TerracottaConnectorException {
+        when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
+        when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
+        when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(null);
+        when(experiment.isShowConsentToPending()).thenReturn(false);
+
+        assertFalse(participantService.isConsentPending(1L, securedInfo));
+        verify(apiClient, never()).listAssignment(any(LtiUserEntity.class), anyString(), anyString());
+
+        when(experiment.isShowConsentToPending()).thenReturn(true);
+        assertTrue(participantService.isConsentPending(1L, securedInfo));
+    }
+
     @Test
     public void testConsentIsOnlyPendingWhenItsPublishedInTheLms() throws ApiException, TerracottaConnectorException {
         when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);

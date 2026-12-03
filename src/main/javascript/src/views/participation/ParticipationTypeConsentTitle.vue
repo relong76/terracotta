@@ -24,6 +24,13 @@
         required
       />
 
+      <v-switch
+        v-model="showConsentToPending"
+        :ripple="false"
+        label="Display consent page to students who have not yet responded"
+        inset
+      />
+
       <v-btn
         :disabled="!title || !title.trim() || title.length > 255"
         elevation="0"
@@ -50,10 +57,12 @@
 <script setup>
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
+import Swal from "sweetalert2";
 
 import { consent as consentModule } from "@/store/consent.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 import { configuration as configurationModule } from "@/store/configuration.module";
+import { experiment as experimentModule } from "@/store/experiment.module";
 
 defineOptions({
   name: "ParticipationTypeConsentTitle"
@@ -71,8 +80,14 @@ const router = useRouter();
 const consentStore = consentModule();
 const navigationStore = navigationModule();
 const configurationStore = configurationModule();
+const experimentStore = experimentModule();
 
 const titleProxy = ref("");
+
+// on unless the instructor turned it off: an assignment launched by a student who hasn't answered
+// the consent form shows them the form first
+const savedShowConsentToPending = computed(() => props.experiment?.showConsentToPending !== false);
+const showConsentToPending = ref(savedShowConsentToPending.value);
 
 const rules = [
   value => value && !!value.trim() || "Title is required",
@@ -114,7 +129,33 @@ const lmsTitle = computed(() => {
   return configurations.value?.lmsTitle || "LMS";
 });
 
-const saveTitle = path => {
+// saved on the experiment, only when it changed
+const showConsentToPendingChanged = computed(() => showConsentToPending.value !== savedShowConsentToPending.value);
+
+const saveShowConsentToPending = async () => {
+  const response = await experimentStore.updateExperiment({
+    ...props.experiment,
+    showConsentToPending: showConsentToPending.value
+  });
+
+  if (response?.status === 200) {
+    return true;
+  }
+
+  await Swal.fire({
+    text: "Error: the consent page setting wasn't saved. Please try again.",
+    icon: "error"
+  });
+
+  return false;
+};
+
+// a failed save stays on this page
+const saveTitle = async path => {
+  if (showConsentToPendingChanged.value && !await saveShowConsentToPending()) {
+    return;
+  }
+
   router.push({
     name: path,
     params: {
@@ -124,7 +165,7 @@ const saveTitle = path => {
 };
 
 const saveExit = () => {
-  saveTitle(getSaveExitPage.value);
+  void saveTitle(getSaveExitPage.value);
 };
 
 defineExpose({
