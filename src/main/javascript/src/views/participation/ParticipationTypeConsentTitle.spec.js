@@ -172,7 +172,7 @@ describe("ParticipationTypeConsentTitle", () => {
         props: { experiment: { experimentId: 1 } }
       });
 
-      expect(toggle(wrapper).props("label")).toBe("Display consent page to students who have not yet responded");
+      expect(toggle(wrapper).props("label")).toBe("Display consent page prior to launching the assignment for students who have not yet responded");
       expect(toggle(wrapper).props("modelValue")).toBe(false);
     });
 

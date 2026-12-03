@@ -27,7 +27,7 @@
       <v-switch
         v-model="showConsentToPending"
         :ripple="false"
-        label="Display consent page to students who have not yet responded"
+        label="Display consent page prior to launching the assignment for students who have not yet responded"
         inset
       />
 
