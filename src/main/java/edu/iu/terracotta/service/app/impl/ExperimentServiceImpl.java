@@ -437,7 +437,7 @@ public class ExperimentServiceImpl implements ExperimentService {
         experiment.setExposureType(EnumUtils.getEnum(ExposureTypes.class, experimentDto.getExposureType(), ExposureTypes.NOSET));
         experiment.setParticipationType(EnumUtils.getEnum(ParticipationTypes.class, experimentDto.getParticipationType(), ParticipationTypes.NOSET));
         experiment.setDistributionType(EnumUtils.getEnum(DistributionTypes.class, experimentDto.getDistributionType(), DistributionTypes.NOSET));
-        experiment.setShowConsentToPending(!Boolean.FALSE.equals(experimentDto.getShowConsentToPending()));
+        experiment.setShowConsentToPending(Boolean.TRUE.equals(experimentDto.getShowConsentToPending()));
         experiment.setStarted(experimentDto.getStarted());
         experiment.setClosed(experimentDto.getClosed());
         LtiUserEntity user = ltiUserRepository.findFirstByUserIdAndPlatformDeployment_KeyId(experimentDto.getCreatedBy(),platformDeployment.get().getKeyId());

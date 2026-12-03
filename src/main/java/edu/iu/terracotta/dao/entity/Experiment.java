@@ -68,9 +68,9 @@ public class Experiment extends UuidAwareEntity {
     private DistributionTypes distributionType;
 
     // whether an assignment launched by a student who hasn't answered the consent form yet shows
-    // them the form first (see ParticipantService.isConsentPending)
-    @Builder.Default
-    private boolean showConsentToPending = true;
+    // them the form first (see ParticipantService.isConsentPending). Off unless the instructor
+    // turns it on
+    private boolean showConsentToPending;
 
     @ManyToOne(optional = false)
     @OnDelete(action = OnDeleteAction.CASCADE)

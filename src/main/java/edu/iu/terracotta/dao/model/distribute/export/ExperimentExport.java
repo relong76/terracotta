@@ -25,7 +25,7 @@ public class ExperimentExport {
     private ExposureTypes exposureType;
     private ParticipationTypes participationType;
     private DistributionTypes distributionType;
-    // missing from exports made before it existed (null): shown, as it was then
+    // missing from exports made before it existed (null): off
     private Boolean showConsentToPending;
 
 }

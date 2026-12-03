@@ -167,21 +167,21 @@ describe("ParticipationTypeConsentTitle", () => {
   describe("display consent page to students who have not yet responded", () => {
     const toggle = wrapper => wrapper.findComponent({ name: "VSwitch" });
 
-    it("is on for an experiment that hasn't turned it off", () => {
+    it("is off for an experiment that hasn't turned it on", () => {
       const wrapper = mountComponent(ParticipationTypeConsentTitle, {
         props: { experiment: { experimentId: 1 } }
       });
 
       expect(toggle(wrapper).props("label")).toBe("Display consent page to students who have not yet responded");
-      expect(toggle(wrapper).props("modelValue")).toBe(true);
+      expect(toggle(wrapper).props("modelValue")).toBe(false);
     });
 
-    it("is off for an experiment that turned it off", () => {
+    it("is on for an experiment that turned it on", () => {
       const wrapper = mountComponent(ParticipationTypeConsentTitle, {
-        props: { experiment: { experimentId: 1, showConsentToPending: false } }
+        props: { experiment: { experimentId: 1, showConsentToPending: true } }
       });
 
-      expect(toggle(wrapper).props("modelValue")).toBe(false);
+      expect(toggle(wrapper).props("modelValue")).toBe(true);
     });
 
     it("isn't saved when it wasn't changed", async () => {
@@ -203,25 +203,25 @@ describe("ParticipationTypeConsentTitle", () => {
         props: { experiment }
       });
 
-      await toggle(wrapper).vm.$emit("update:modelValue", false);
+      await toggle(wrapper).vm.$emit("update:modelValue", true);
       await wrapper.find("form").trigger("submit");
       await flushPromises();
 
-      expect(experimentService.update).toHaveBeenCalledWith({ ...experiment, showConsentToPending: false });
+      expect(experimentService.update).toHaveBeenCalledWith({ ...experiment, showConsentToPending: true });
       expect(push).toHaveBeenCalledWith({ name: "ParticipationTypeConsentFile", params: { experiment: 9 } });
     });
 
     it("is saved by save and exit too", async () => {
       experimentService.update.mockResolvedValue({ status: 200 });
       const wrapper = mountComponent(ParticipationTypeConsentTitle, {
-        props: { experiment: { experimentId: 9, showConsentToPending: false } }
+        props: { experiment: { experimentId: 9, showConsentToPending: true } }
       });
 
-      await toggle(wrapper).vm.$emit("update:modelValue", true);
+      await toggle(wrapper).vm.$emit("update:modelValue", false);
       wrapper.vm.saveExit();
       await flushPromises();
 
-      expect(experimentService.update).toHaveBeenCalledWith(expect.objectContaining({ showConsentToPending: true }));
+      expect(experimentService.update).toHaveBeenCalledWith(expect.objectContaining({ showConsentToPending: false }));
       expect(push).toHaveBeenCalledWith({ name: "Home", params: { experiment: 9 } });
     });
 
@@ -231,7 +231,7 @@ describe("ParticipationTypeConsentTitle", () => {
         props: { experiment: { experimentId: 9, consent: { title: "Consent" } } }
       });
 
-      await toggle(wrapper).vm.$emit("update:modelValue", false);
+      await toggle(wrapper).vm.$emit("update:modelValue", true);
       await wrapper.find("form").trigger("submit");
       await flushPromises();
 
