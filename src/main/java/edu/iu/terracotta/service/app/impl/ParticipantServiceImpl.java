@@ -1160,6 +1160,12 @@ public class ParticipantServiceImpl implements ParticipantService {
             return false;
         }
 
+        // the instructor chose not to show the form before assignments: a student answers it only
+        // from the consent assignment
+        if (!experiment.isShowConsentToPending()) {
+            return false;
+        }
+
         // a student who has already launched an assignment in this experiment went on without the
         // form, by skipping it or before it was asked for, and that launch left them out of the
         // study: the form isn't put before their assignments again (they can still open it
