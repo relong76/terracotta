@@ -84,9 +84,9 @@ const experimentStore = experimentModule();
 
 const titleProxy = ref("");
 
-// on unless the instructor turned it off: an assignment launched by a student who hasn't answered
+// off unless the instructor turned it on: an assignment launched by a student who hasn't answered
 // the consent form shows them the form first
-const savedShowConsentToPending = computed(() => props.experiment?.showConsentToPending !== false);
+const savedShowConsentToPending = computed(() => props.experiment?.showConsentToPending === true);
 const showConsentToPending = ref(savedShowConsentToPending.value);
 
 const rules = [

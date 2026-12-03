@@ -10,11 +10,11 @@
 >
     <!--
         Whether an assignment launched by a student who hasn't answered the consent form yet shows
-        them the form first. On for existing experiments, as it was before it could be turned off.
+        them the form first. Off for existing experiments, and for new ones until the instructor turns it on.
     -->
     <changeSet author="rlong" id="1796256000000-01">
         <addColumn tableName="terr_experiment">
-            <column name="show_consent_to_pending" type="BIT(1)" defaultValueBoolean="true" afterColumn="distribution_type">
+            <column name="show_consent_to_pending" type="BIT(1)" defaultValueBoolean="false" afterColumn="distribution_type">
                 <constraints nullable="false"/>
             </column>
         </addColumn>
