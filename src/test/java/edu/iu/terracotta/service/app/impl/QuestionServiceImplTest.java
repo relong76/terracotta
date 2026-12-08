@@ -395,26 +395,26 @@ public class QuestionServiceImplTest extends BaseTest {
     }
 
     @Test
-    public void testFromDtoPageBreakKeepsAllowPrevious() throws DataServiceException, NegativePointsException {
+    public void testFromDtoPageBreakKeepsAllowPreviousNavigation() throws DataServiceException, NegativePointsException {
         when(questionDto.getQuestionType()).thenReturn(QuestionTypes.PAGE_BREAK.toString());
-        when(questionDto.isAllowPrevious()).thenReturn(true);
+        when(questionDto.isAllowPreviousNavigation()).thenReturn(true);
 
-        assertTrue(questionService.fromDto(questionDto).isAllowPrevious());
+        assertTrue(questionService.fromDto(questionDto).isAllowPreviousNavigation());
     }
 
     @Test
-    public void testFromDtoIgnoresAllowPreviousOnOtherQuestions() throws DataServiceException, NegativePointsException {
+    public void testFromDtoIgnoresAllowPreviousNavigationOnOtherQuestions() throws DataServiceException, NegativePointsException {
         when(questionDto.getQuestionType()).thenReturn(QuestionTypes.ESSAY.toString());
-        lenient().when(questionDto.isAllowPrevious()).thenReturn(true);
+        lenient().when(questionDto.isAllowPreviousNavigation()).thenReturn(true);
 
-        assertFalse(questionService.fromDto(questionDto).isAllowPrevious());
+        assertFalse(questionService.fromDto(questionDto).isAllowPreviousNavigation());
     }
 
     @Test
-    public void testToDtoCarriesAllowPrevious() {
-        when(question.isAllowPrevious()).thenReturn(true);
+    public void testToDtoCarriesAllowPreviousNavigation() {
+        when(question.isAllowPreviousNavigation()).thenReturn(true);
 
-        assertTrue(questionService.toDto(question, false, false).isAllowPrevious());
+        assertTrue(questionService.toDto(question, false, false).isAllowPreviousNavigation());
     }
 
     @Test
@@ -480,17 +480,17 @@ public class QuestionServiceImplTest extends BaseTest {
     }
 
     @Test
-    public void testUpdateQuestionPageBreakSetsAllowPrevious() throws NegativePointsException, IntegrationNotFoundException, edu.iu.terracotta.dao.exceptions.integrations.IntegrationNotMatchingException,
+    public void testUpdateQuestionPageBreakSetsAllowPreviousNavigation() throws NegativePointsException, IntegrationNotFoundException, edu.iu.terracotta.dao.exceptions.integrations.IntegrationNotMatchingException,
             edu.iu.terracotta.dao.exceptions.integrations.IntegrationConfigurationNotFoundException, edu.iu.terracotta.dao.exceptions.integrations.IntegrationConfigurationNotMatchingException,
             IntegrationClientNotFoundException {
         when(question.getQuestionType()).thenReturn(QuestionTypes.PAGE_BREAK);
-        when(questionDto.isAllowPrevious()).thenReturn(true);
+        when(questionDto.isAllowPreviousNavigation()).thenReturn(true);
         Map<Question, QuestionDto> map = new HashMap<>();
         map.put(question, questionDto);
 
         questionService.updateQuestion(map);
 
-        verify(question).setAllowPrevious(true);
+        verify(question).setAllowPreviousNavigation(true);
     }
 
     @Test

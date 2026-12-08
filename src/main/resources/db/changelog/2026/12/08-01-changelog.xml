@@ -14,7 +14,7 @@
     -->
     <changeSet author="rlong" id="1796688000000-01">
         <addColumn tableName="terr_question">
-            <column name="allow_previous" type="BOOLEAN" defaultValueBoolean="false" afterColumn="regrade_option">
+            <column name="allow_previous_navigation" type="BOOLEAN" defaultValueBoolean="false" afterColumn="regrade_option">
                 <constraints nullable="false"/>
             </column>
         </addColumn>

@@ -57,7 +57,7 @@
 
       <PageBreak
         v-if="questionPage.pageBreakAfter"
-        :allow-previous="questionPage.pageBreakAllowsPrevious"
+        :allow-previous-navigation="questionPage.pageBreakAllowsPreviousNavigation"
       />
     </div>
   </div>
