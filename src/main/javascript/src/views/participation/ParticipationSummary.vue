@@ -43,6 +43,32 @@
 
           <v-expansion-panel-text>
             <p>{{ distributionType }}</p>
+
+            <v-table
+              v-if="customDistribution.length"
+              class="custom-distribution mt-3 v-data-table--no-outline v-data-table--light-header"
+            >
+              <thead>
+                <tr>
+                  <th scope="col" class="text-left">
+                    Condition
+                  </th>
+                  <th scope="col" class="text-right">
+                    Distribution
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr
+                  v-for="condition in customDistribution"
+                  :key="condition.conditionId"
+                >
+                  <td>{{ condition.name }}</td>
+                  <td class="text-right">{{ condition.percent }}</td>
+                </tr>
+              </tbody>
+            </v-table>
           </v-expansion-panel-text>
         </v-expansion-panel>
       </v-expansion-panels>
@@ -201,6 +227,28 @@ const distributionType = computed(() => {
   }
 });
 
+// each condition's share of students, for a custom distribution only
+const customDistribution = computed(() => {
+  if (props.experiment.distributionType !== "CUSTOM") {
+    return [];
+  }
+
+  return (props.experiment.conditions || []).map(condition => ({
+    conditionId: condition.conditionId,
+    name: condition.name,
+    percent: formatPercent(condition.distributionPct)
+  }));
+});
+
+// 50 as "50%", 33.333 as "33.33%"
+const formatPercent = value => {
+  if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) {
+    return "";
+  }
+
+  return `${Number(Number(value).toFixed(2))}%`;
+};
+
 watch(pdfFile, file => {
   showFile.value = file != null;
 });
@@ -284,6 +332,10 @@ defineExpose({
 
 .v-expansion-panel {
   border: 1px solid map.get($grey, "lighter");
+
+  .custom-distribution td.text-right {
+    font-variant-numeric: tabular-nums;
+  }
 
   button.pdfButton {
     background: none !important;
