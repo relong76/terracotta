@@ -95,9 +95,10 @@ const props = defineProps({
     type: String,
     required: true
   },
-  exposureType: {
-    type: String,
-    default: ""
+  // single condition and "All conditions" experiments have no Distribution step
+  skipDistribution: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -146,8 +147,7 @@ const generateSteps = () => {
     });
   }
 
-  // an "All conditions" experiment gives every student every condition, so it has no Distribution step
-  if (props.exposureType === "WITHIN") {
+  if (props.skipDistribution) {
     return steps;
   }
 
