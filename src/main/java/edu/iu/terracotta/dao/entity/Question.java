@@ -61,7 +61,7 @@ public class Question extends UuidAwareEntity {
     // page breaks only: whether the student can go back to the page before this break
     @Column(nullable = false)
     @ColumnDefault("false")
-    private boolean allowPrevious;
+    private boolean allowPreviousNavigation;
 
     @OneToOne(mappedBy = "question", fetch = FetchType.LAZY)
     private Integration integration;

@@ -136,7 +136,7 @@ async function createQuestion(
   points,
   html,
   integrationClientId,
-  allowPrevious = false
+  allowPreviousNavigation = false
 ) {
   return request(
     `/api/experiments/${experimentId}/conditions/${conditionId}/treatments/${treatmentId}/assessments/${assessmentId}/questions`,
@@ -148,7 +148,7 @@ async function createQuestion(
         points,
         html,
         integrationClientId,
-        allowPrevious
+        allowPreviousNavigation
       }
     }
   );

@@ -620,7 +620,7 @@ public class ExperimentImportAsyncServiceImpl implements ExperimentImportAsyncSe
                     newQuestion.setQuestionOrder(question.getQuestionOrder());
                     newQuestion.setQuestionType(question.getQuestionType());
                     newQuestion.setRegradeOption(question.getRegradeOption());
-                    newQuestion.setAllowPrevious(question.isAllowPrevious());
+                    newQuestion.setAllowPreviousNavigation(question.isAllowPreviousNavigation());
 
                     newQuestion = questionRepository.save(newQuestion);
                     idMap.get(Question.class).put(question.getId(), newQuestion);

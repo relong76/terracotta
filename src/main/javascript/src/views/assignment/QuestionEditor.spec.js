@@ -170,7 +170,7 @@ describe("QuestionEditor", () => {
   it.each([
     ["Yes", { isConfirmed: true }, true],
     ["No", { isDenied: true }, false]
-  ])("asks whether to allow the previous page and saves %s on the new page break", async (_, choice, allowPrevious) => {
+  ])("asks whether to allow the previous page and saves %s on the new page break", async (_, choice, allowPreviousNavigation) => {
     swalFire.mockResolvedValueOnce(choice);
     const question = buildQuestion({ questionOrder: 0 });
     const wrapper = await mountEditor(question, [question]);
@@ -188,7 +188,7 @@ describe("QuestionEditor", () => {
       cancelButtonText: "Cancel"
     }));
     expect(assessmentService.createQuestion).toHaveBeenLastCalledWith(
-      "1", "4", "2", "3", 1, "PAGE_BREAK", 0, "", null, allowPrevious
+      "1", "4", "2", "3", 1, "PAGE_BREAK", 0, "", null, allowPreviousNavigation
     );
   });
 

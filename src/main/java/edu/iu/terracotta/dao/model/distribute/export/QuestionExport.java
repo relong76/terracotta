@@ -25,7 +25,7 @@ public class QuestionExport {
     private QuestionTypes questionType;
     private RegradeOption regradeOption;
     private boolean randomizeAnswers;
-    private boolean allowPrevious;
+    private boolean allowPreviousNavigation;
     private String assessmentId;
     private String integrationId;
 

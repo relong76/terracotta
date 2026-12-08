@@ -162,7 +162,7 @@ describe("assessmentService", () => {
           points: 10,
           html: "<p>Q</p>",
           integrationClientId: "client-1",
-          allowPrevious: false
+          allowPreviousNavigation: false
         })
       });
       expect(result).toEqual({ data: { questionId: 7 }, status: 200 });

@@ -400,10 +400,10 @@ describe("StudentQuiz", () => {
   it.each([
     [true, true],
     [false, false]
-  ])("lets a student go back past a page break whose allowPrevious is %s: %s", async (allowPrevious, shown) => {
+  ])("lets a student go back past a page break whose allowPreviousNavigation is %s: %s", async (allowPreviousNavigation, shown) => {
     const twoPageQuestions = [
       { ...mcQuestion, questionId: 10, questionOrder: 1 },
-      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0, allowPrevious },
+      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0, allowPreviousNavigation },
       { questionId: 12, questionOrder: 3, questionType: "MC", html: "q2", points: 5, answers: [] }
     ];
 

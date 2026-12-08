@@ -12,7 +12,7 @@ describe("PageBreak", () => {
 
   it("says when students can go back to the previous page", () => {
     expect(mountComponent(PageBreak).text()).not.toContain("previous page");
-    expect(mountComponent(PageBreak, { props: { allowPrevious: true } }).text())
+    expect(mountComponent(PageBreak, { props: { allowPreviousNavigation: true } }).text())
       .toContain("Page break (students can go back to the previous page)");
   });
 
