@@ -208,6 +208,25 @@ describe("ExperimentSteps", () => {
     expect(steps.props("participationType")).toBe("CONSENT");
   });
 
+  it.each([
+    ["a single condition", { exposureType: "BETWEEN", conditions: [{ conditionId: 1 }] }, true],
+    ["an All conditions", { exposureType: "WITHIN", conditions: [{ conditionId: 1 }, { conditionId: 2 }] }, true],
+    ["an Only one condition", { exposureType: "BETWEEN", conditions: [{ conditionId: 1 }, { conditionId: 2 }] }, false]
+  ])("tells the sidebar whether %s experiment skips Distribution", async (_, experiment, skipped) => {
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: { experimentId: 5, participationType: "AUTO", ...experiment }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      expect(wrapper.findComponent({ name: "Steps" }).exists()).toBe(true);
+    });
+
+    expect(wrapper.findComponent({ name: "Steps" }).props("skipDistribution")).toBe(skipped);
+  });
+
   // TCOTA-1017: design and participation keep their pre-Vue 3 centered, half-width column;
   // assignments (and the builder/editors) stay full width
   it.each(["design", "participation"])("lays out %s steps in a centered, half-width column", async currentSection => {

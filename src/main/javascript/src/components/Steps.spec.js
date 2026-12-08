@@ -155,7 +155,7 @@ describe("Steps", () => {
     expect(stepLabels).toContain("Distribution");
   });
 
-  it("leaves out the Distribution step for an All conditions experiment", () => {
+  it("leaves out the Distribution step when the experiment skips it", () => {
     useRoute.mockReturnValue({
       name: "ParticipationSummary",
       meta: { currentSection: "participation", currentStep: "select_participants" }
@@ -166,7 +166,7 @@ describe("Steps", () => {
         currentSection: "participation",
         currentStep: "select_participants",
         participationType: "AUTO",
-        exposureType: "WITHIN"
+        skipDistribution: true
       }
     });
 

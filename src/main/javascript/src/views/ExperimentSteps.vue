@@ -10,7 +10,7 @@
             :current-section="currentSection"
             :current-step="currentStep"
             :participation-type="experiment.participationType"
-            :exposure-type="experiment.exposureType"
+            :skip-distribution="skipsDistribution(experiment)"
           />
         </aside>
 
@@ -119,6 +119,8 @@ import Steps from "@/components/Steps.vue";
 
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
+
+import { skipsDistribution } from "@/helpers/distribution.js";
 
 defineOptions({
   name: "ExperimentSteps"
