@@ -107,8 +107,8 @@ describe("ParticipationSummary", () => {
       participationType: "MANUAL",
       distributionType: "CUSTOM",
       conditions: [
-        { conditionId: 1, name: "Control", distributionPct: 50 },
-        { conditionId: 2, name: "Treatment A", distributionPct: 33.333 },
+        { conditionId: 1, name: "Control", distributionPct: 50, defaultCondition: true },
+        { conditionId: 2, name: "Treatment A", distributionPct: 33.333, defaultCondition: false },
         { conditionId: 3, name: "Treatment B", distributionPct: 16.667 }
       ]
     });
@@ -125,10 +125,14 @@ describe("ParticipationSummary", () => {
 
     const rows = table.findAll("tbody tr").map(tr => tr.findAll("td").map(td => td.text()));
     expect(rows).toEqual([
-      ["Control", "50%"],
+      ["Control Default", "50%"],
       ["Treatment A", "33.33%"],
       ["Treatment B", "16.67%"]
     ]);
+
+    const pills = table.findAll(".defaultPill");
+    expect(pills).toHaveLength(1);
+    expect(pills[0].element.closest("tr").textContent).toContain("Control");
   });
 
   it.each(["EVEN", "MANUAL"])(

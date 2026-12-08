@@ -64,7 +64,20 @@
                   v-for="condition in customDistribution"
                   :key="condition.conditionId"
                 >
-                  <td>{{ condition.name }}</td>
+                  <td>
+                    {{ condition.name }}
+
+                    <v-chip
+                      v-if="condition.defaultCondition"
+                      class="ml-3 defaultPill"
+                      color="primary"
+                      density="compact"
+                      variant="flat"
+                    >
+                      <v-icon>mdi-check</v-icon>
+                      <span class="defaultPill__label">Default</span>
+                    </v-chip>
+                  </td>
                   <td class="text-right">{{ condition.percent }}</td>
                 </tr>
               </tbody>
@@ -236,6 +249,7 @@ const customDistribution = computed(() => {
   return (props.experiment.conditions || []).map(condition => ({
     conditionId: condition.conditionId,
     name: condition.name,
+    defaultCondition: condition.defaultCondition === true,
     percent: formatPercent(condition.distributionPct)
   }));
 });
@@ -335,6 +349,25 @@ defineExpose({
 
   .custom-distribution td.text-right {
     font-variant-numeric: tabular-nums;
+  }
+
+  // the same pill as the experiment summary's default condition. The table's
+  // .v-data-table--no-outline makes everything in it black and 16px (with !important), so the
+  // pill's text needs !important too, and a more specific selector to win
+  .v-table.custom-distribution .defaultPill {
+    color: white !important;
+
+    .defaultPill__label {
+      color: white !important;
+      font-size: 14px !important;
+    }
+
+    .v-icon {
+      color: white;
+      margin-right: 5px;
+      font-size: 18px;
+      vertical-align: text-bottom;
+    }
   }
 
   button.pdfButton {
