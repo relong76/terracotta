@@ -127,22 +127,6 @@
             >
               <tr v-if="participant.submission">
                 <td>
-                  <v-tooltip
-                    :text="participant.gradingStatus.label"
-                    location="top"
-                  >
-                    <template #activator="{ props: tooltipProps }">
-                      <v-icon
-                        v-bind="tooltipProps"
-                        :color="participant.gradingStatus.color"
-                        :aria-label="participant.gradingStatus.label"
-                        class="grading-status mr-2"
-                        role="img"
-                      >
-                        mdi-check-circle
-                      </v-icon>
-                    </template>
-                  </v-tooltip>
                   <router-link
                     :to="{
                       name: 'StudentSubmissionGrading',
@@ -160,6 +144,22 @@
                   >
                     {{ participant.user.displayName }}
                   </router-link>
+                  <v-tooltip
+                    :text="participant.gradingStatus.label"
+                    location="top"
+                  >
+                    <template #activator="{ props: tooltipProps }">
+                      <v-icon
+                        v-bind="tooltipProps"
+                        :color="participant.gradingStatus.color"
+                        :aria-label="participant.gradingStatus.label"
+                        class="grading-status ml-2"
+                        role="img"
+                      >
+                        mdi-check-circle
+                      </v-icon>
+                    </template>
+                  </v-tooltip>
                 </td>
                 <td>
                   <span>{{ participant.scoreToDisplay }}</span>
