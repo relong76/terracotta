@@ -59,6 +59,8 @@ import { useRouter } from "vue-router";
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 
+import { skipsDistribution } from "@/helpers/distribution.js";
+
 defineOptions({
   name: "ParticipationTypeAutoConfirm"
 });
@@ -83,16 +85,12 @@ const saveExitPage = computed(() => {
   return editMode.value?.callerPage?.name || "Home";
 });
 
-const conditions = computed(() => {
-  return props.experiment.conditions || [];
-});
-
-const singleConditionExperiment = computed(() => {
-  return conditions.value.length === 1;
+const skipDistribution = computed(() => {
+  return skipsDistribution(props.experiment);
 });
 
 const nextPage = toPage => {
-  if (singleConditionExperiment.value) {
+  if (skipDistribution.value) {
     return "ParticipationSummary";
   }
 

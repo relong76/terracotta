@@ -470,6 +470,34 @@ describe("SelectionMethod", () => {
     }
   });
 
+  it("saves an even distribution for an All conditions experiment", async () => {
+    vi.useFakeTimers();
+
+    try {
+      experimentService.update.mockResolvedValue({ status: 200 });
+      apiService.reportStep.mockResolvedValue({
+        status: 200,
+        data: { batchId: BATCH_ID, status: "COMPLETED" }
+      });
+
+      const wrapper = mountComponent(SelectionMethod, {
+        props: { experiment: buildExperiment({ exposureType: "WITHIN", distributionType: "NOSET" }) }
+      });
+
+      const selectButtons = wrapper.findAllComponents({ name: "VBtn" });
+      await selectButtons[2].trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(experimentService.update).toHaveBeenCalledWith(
+        expect.objectContaining({ participationType: "AUTO", distributionType: "EVEN" })
+      );
+
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows an error alert and does not navigate when the save fails", async () => {
     experimentService.update.mockResolvedValue({
       status: 400,

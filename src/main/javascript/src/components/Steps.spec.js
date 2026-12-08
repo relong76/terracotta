@@ -155,6 +155,29 @@ describe("Steps", () => {
     expect(stepLabels).toContain("Distribution");
   });
 
+  it("leaves out the Distribution step for an All conditions experiment", () => {
+    useRoute.mockReturnValue({
+      name: "ParticipationSummary",
+      meta: { currentSection: "participation", currentStep: "select_participants" }
+    });
+
+    const wrapper = mountComponent(Steps, {
+      props: {
+        currentSection: "participation",
+        currentStep: "select_participants",
+        participationType: "AUTO",
+        exposureType: "WITHIN"
+      }
+    });
+
+    const stepLabels = wrapper
+      .findAll(".steps-list__label")
+      .map(l => l.text());
+
+    expect(stepLabels).toContain("Selection Method");
+    expect(stepLabels).not.toContain("Distribution");
+  });
+
   it("applies the finished/text-green treatment on summary routes", () => {
     useRoute.mockReturnValue({
       name: "ExperimentDesignSummary",

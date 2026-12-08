@@ -89,6 +89,16 @@ describe("ParticipationTypeManual", () => {
     expect(skipLink.props("to")).toEqual({ name: "ParticipationSummary" });
   });
 
+  it("skip link goes straight to ParticipationSummary for an All conditions experiment", () => {
+    const wrapper = mountView({
+      exposureType: "WITHIN",
+      conditions: [{ conditionId: 1, name: "Control" }, { conditionId: 2, name: "Treatment" }]
+    });
+
+    const skipLink = wrapper.findComponent({ name: "RouterLink" });
+    expect(skipLink.props("to")).toEqual({ name: "ParticipationSummary" });
+  });
+
   it("saveExit navigates to the caller page from edit mode, defaulting to Home", () => {
     const wrapper = mountView({ experimentId: 5 });
 

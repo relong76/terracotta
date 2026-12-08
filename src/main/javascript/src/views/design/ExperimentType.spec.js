@@ -94,6 +94,46 @@ describe("ExperimentType", () => {
     );
   });
 
+  it("saves an even distribution with an All conditions experiment", async () => {
+    experimentService.update.mockResolvedValue({ status: 200 });
+
+    const wrapper = mount();
+
+    const selectButtons = wrapper
+      .findAll("button")
+      .filter(btn => btn.text() === "Select");
+
+    await selectButtons[0].trigger("click");
+    await flushPromises();
+
+    expect(experimentService.update).toHaveBeenCalledWith(
+      expect.objectContaining({ exposureType: "WITHIN", distributionType: "EVEN" })
+    );
+  });
+
+  it("clears the even distribution when switching from All conditions to Only one condition", async () => {
+    experimentStore.setExperiment({
+      experimentId: 1,
+      exposureType: "WITHIN",
+      distributionType: "EVEN",
+      conditions: [{ conditionId: 10 }, { conditionId: 11 }]
+    });
+    experimentService.update.mockResolvedValue({ status: 200 });
+
+    const wrapper = mount();
+
+    const selectButtons = wrapper
+      .findAll("button")
+      .filter(btn => btn.text() === "Select");
+
+    await selectButtons[selectButtons.length - 1].trigger("click");
+    await flushPromises();
+
+    expect(experimentService.update).toHaveBeenCalledWith(
+      expect.objectContaining({ exposureType: "BETWEEN", distributionType: "NOSET" })
+    );
+  });
+
   it("reports the step via apiStore.reportStep when not in edit mode", async () => {
     experimentService.update.mockResolvedValue({ status: 200 });
     const reportStepSpy = vi.spyOn(apiStore, "reportStep");

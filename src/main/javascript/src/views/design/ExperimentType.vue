@@ -209,6 +209,14 @@ const saveType = async type => {
     exposureType: type
   };
 
+  // an "All conditions" experiment has no Distribution step, so it always distributes evenly;
+  // switching back to "Only one condition" clears that so the instructor picks a distribution
+  if (type === "WITHIN") {
+    updatedExperiment.distributionType = "EVEN";
+  } else if (experiment.value.exposureType === "WITHIN") {
+    updatedExperiment.distributionType = "NOSET";
+  }
+
   const experimentId = updatedExperiment.experimentId;
   const step = "exposure_type";
 
