@@ -30,6 +30,24 @@
       </v-expansion-panels>
 
       <v-expansion-panels
+        v-if="distributionType"
+        class="mx-auto my-0"
+      >
+        <v-expansion-panel
+          class="py-3 mb-3"
+          @click="panelExpansion"
+        >
+          <v-expansion-panel-title>
+            <strong>Distribution</strong>
+          </v-expansion-panel-title>
+
+          <v-expansion-panel-text>
+            <p>{{ distributionType }}</p>
+          </v-expansion-panel-text>
+        </v-expansion-panel>
+      </v-expansion-panels>
+
+      <v-expansion-panels
         v-if="experiment.participationType === 'CONSENT'"
         class="mx-auto my-0"
       >
@@ -160,6 +178,23 @@ const participationType = computed(() => {
 
     case "AUTO":
       return "Automatically included all students";
+
+    default:
+      return "";
+  }
+});
+
+// the option chosen on the Distribution step, by the same name
+const distributionType = computed(() => {
+  switch (props.experiment.distributionType) {
+    case "EVEN":
+      return "Even";
+
+    case "CUSTOM":
+      return "Custom";
+
+    case "MANUAL":
+      return "Manual";
 
     default:
       return "";
