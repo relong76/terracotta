@@ -200,9 +200,10 @@ const allQuestionsAnswered = computed(() => areAllQuestionsAnswered(answerableQu
 
 const showNextButton = computed(() => readonly.value ? questionPages.value.length > 1 : hasNextQuestionPage.value);
 const disableNextButton = computed(() => readonly.value ? !hasNextQuestionPage.value : !allCurrentPageQuestionsAnswered.value);
-// a student taking the assignment can only go back past a page break that allows it
-const canGoBack = computed(() => props.preview || readonly.value || currentQuestionPage.value.allowPreviousNavigation);
-const showBackButton = computed(() => props.preview || readonly.value
+// a student taking the assignment, and an instructor previewing it, can only go back past a
+// page break that allows it; a submitted attempt can be paged through freely
+const canGoBack = computed(() => readonly.value || currentQuestionPage.value.allowPreviousNavigation);
+const showBackButton = computed(() => readonly.value
   ? questionPages.value.length > 1
   : Boolean(currentQuestionPage.value.allowPreviousNavigation));
 const hasBackQuestionPage = computed(() => canGoBack.value && questionPageIndex.value > 0);
