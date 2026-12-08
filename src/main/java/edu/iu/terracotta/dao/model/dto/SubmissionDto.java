@@ -35,6 +35,7 @@ public class SubmissionDto {
     private boolean lateSubmission;
     private String assessmentLink;
     private boolean gradeOverridden;
+    private boolean graded;
     private String integrationLaunchUrl;
     private boolean integrationFeedbackEnabled;
     private Long integrationTokenExpirationDate;

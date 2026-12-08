@@ -405,6 +405,49 @@ describe("AssignmentScores", () => {
     expect(wrapper.text()).toContain("9");
   });
 
+  // [earlier attempt graded, latest attempt graded]
+  it.each([
+    ["MOST_RECENT", [true, true], "Graded", "text-success"],
+    ["MOST_RECENT", [false, true], "Graded", "text-success"],
+    ["MOST_RECENT", [true, false], "Partially graded", "text-warning"],
+    ["MOST_RECENT", [false, false], "Not graded", "text-error"],
+    ["HIGHEST", [true, true], "Graded", "text-success"],
+    ["HIGHEST", [false, true], "Partially graded", "text-warning"],
+    ["HIGHEST", [false, false], "Not graded", "text-error"],
+    ["AVERAGE", [true, true], "Graded", "text-success"],
+    ["AVERAGE", [true, false], "Partially graded", "text-warning"],
+    ["AVERAGE", [false, false], "Not graded", "text-error"]
+  ])("shows the %s grading status for attempts graded %j", async (scheme, [earlierGraded, latestGraded], label, colorClass) => {
+    const submission = (dateSubmitted, graded) => ({
+      participantId: 1, dateSubmitted, graded, alteredCalculatedGrade: 5,
+      totalAlteredGrade: 5, gradeOverridden: false, assessmentId: 500,
+      conditionId: 10, treatmentId: 100
+    });
+
+    assignmentService.fetchAssignment.mockResolvedValue({
+      assignmentId: 3,
+      title: "Assignment 1",
+      treatments: [{
+        treatmentId: 100,
+        assessmentDto: {
+          ...treatmentNoFile.assessmentDto,
+          multipleSubmissionScoringScheme: scheme,
+          // listed out of order so the latest attempt has to be found by date
+          submissions: [submission(2, latestGraded), submission(1, earlierGraded)].reverse()
+        }
+      }]
+    });
+
+    const wrapper = mount();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    const status = wrapper.find(".grading-status");
+    expect(wrapper.find("thead").text()).toContain("Graded");
+    expect(status.attributes("aria-label")).toBe(label);
+    expect(status.classes()).toContain(colorClass);
+  });
+
   it("shows a processing status and alert while a file archive is being prepared", async () => {
     assignmentService.fetchAssignment.mockResolvedValue({
       assignmentId: 3,

@@ -282,6 +282,8 @@ public class SubmissionServiceImpl implements SubmissionService {
         submissionDto.setQuestionSubmissionDtoList(Collections.emptyList());
         submissionDto.setSubmissionCommentDtoList(Collections.emptyList());
         submissionDto.setGradeOverridden(submission.isGradeOverridden());
+        // a submitted submission is graded once nothing in it is waiting on the instructor
+        submissionDto.setGraded(submission.getDateSubmitted() != null && !isManualGradingNeeded(submission));
         submissionDto.setIntegrationFeedbackEnabled(false);
 
         // build launch URL for any integration-type submissions

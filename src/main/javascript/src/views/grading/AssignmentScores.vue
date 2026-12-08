@@ -118,6 +118,13 @@
               >
                 Score (out of {{ selectedTreatment.assessmentDto?.maxPoints }})
               </th>
+              <th
+                scope="col"
+                class="text-center"
+                style="width:120px;"
+              >
+                Graded
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -147,6 +154,17 @@
                 </td>
                 <td>
                   <span>{{ participant.scoreToDisplay }}</span>
+                </td>
+                <td class="text-center">
+                  <v-icon
+                    :color="participant.gradingStatus.color"
+                    :aria-label="participant.gradingStatus.label"
+                    :title="participant.gradingStatus.label"
+                    class="grading-status"
+                    role="img"
+                  >
+                    mdi-check-circle
+                  </v-icon>
                 </td>
               </tr>
             </template>
@@ -213,6 +231,26 @@ const calculateScore = (subs, scheme) => {
   }
 };
 
+const GRADING_STATUSES = {
+  graded: { key: "graded", color: "success", label: "Graded" },
+  partial: { key: "partial", color: "warning", label: "Partially graded" },
+  ungraded: { key: "ungraded", color: "error", label: "Not graded" }
+};
+
+// whether the submissions that make up the score have been graded: Most Recent only counts the
+// latest submission, every other scheme counts all of them
+const calculateGradingStatus = (subs, scheme) => {
+  const gradedCount = subs.filter(s => s.graded).length;
+
+  if (!gradedCount) return GRADING_STATUSES.ungraded;
+
+  const fullyGraded = scheme === "MOST_RECENT"
+    ? getLatestSubmission(subs).graded
+    : gradedCount === subs.length;
+
+  return fullyGraded ? GRADING_STATUSES.graded : GRADING_STATUSES.partial;
+};
+
 const getLatestSubmission = subs => {
   if (!subs.length) return null;
   return [...subs].sort(byDateSubmitted).reverse()[0];
@@ -232,7 +270,8 @@ const getParticipantWithSubmission = (participantList, treatment) => {
     return {
       ...p,
       submission: getLatestSubmission(subs),
-      scoreToDisplay: calculateScore(subs, treatment.assessmentDto.multipleSubmissionScoringScheme)
+      scoreToDisplay: calculateScore(subs, treatment.assessmentDto.multipleSubmissionScoringScheme),
+      gradingStatus: calculateGradingStatus(subs, treatment.assessmentDto.multipleSubmissionScoringScheme)
     };
   });
 };
