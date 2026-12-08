@@ -80,6 +80,37 @@ describe("ParticipationSummary", () => {
     }
   );
 
+  it.each([
+    ["EVEN", "Even"],
+    ["CUSTOM", "Custom"],
+    ["MANUAL", "Manual"]
+  ])(
+    "describes distributionType %s as %s",
+    async (distributionType, label) => {
+      const wrapper = mountView({ participationType: "MANUAL", distributionType });
+
+      const titles = wrapper.findAll(".v-expansion-panel-title").map(el => el.text());
+      expect(titles.indexOf("Distribution")).toBe(titles.indexOf("Selection Method") + 1);
+
+      const distributionTrigger = wrapper
+        .findAll(".v-expansion-panel-title")
+        .find(el => el.text().includes("Distribution"));
+      await distributionTrigger.trigger("click");
+      await flush();
+
+      expect(distributionTrigger.element.closest(".v-expansion-panel").textContent).toContain(label);
+    }
+  );
+
+  it.each([undefined, "NOSET"])(
+    "leaves out the Distribution panel when distributionType is %s",
+    distributionType => {
+      const wrapper = mountView({ participationType: "MANUAL", distributionType });
+
+      expect(wrapper.text()).not.toContain("Distribution");
+    }
+  );
+
   it("shows the consent-specific panels only for CONSENT participation", () => {
     const consentWrapper = mountView({ participationType: "CONSENT" });
     expect(consentWrapper.text()).toContain("Component Title");
