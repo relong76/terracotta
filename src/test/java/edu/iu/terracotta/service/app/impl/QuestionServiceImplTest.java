@@ -44,6 +44,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -394,6 +395,29 @@ public class QuestionServiceImplTest extends BaseTest {
     }
 
     @Test
+    public void testFromDtoPageBreakKeepsAllowPrevious() throws DataServiceException, NegativePointsException {
+        when(questionDto.getQuestionType()).thenReturn(QuestionTypes.PAGE_BREAK.toString());
+        when(questionDto.isAllowPrevious()).thenReturn(true);
+
+        assertTrue(questionService.fromDto(questionDto).isAllowPrevious());
+    }
+
+    @Test
+    public void testFromDtoIgnoresAllowPreviousOnOtherQuestions() throws DataServiceException, NegativePointsException {
+        when(questionDto.getQuestionType()).thenReturn(QuestionTypes.ESSAY.toString());
+        lenient().when(questionDto.isAllowPrevious()).thenReturn(true);
+
+        assertFalse(questionService.fromDto(questionDto).isAllowPrevious());
+    }
+
+    @Test
+    public void testToDtoCarriesAllowPrevious() {
+        when(question.isAllowPrevious()).thenReturn(true);
+
+        assertTrue(questionService.toDto(question, false, false).isAllowPrevious());
+    }
+
+    @Test
     public void testFromDtoNegativePoints() {
         when(questionDto.getQuestionType()).thenReturn(QuestionTypes.ESSAY.toString());
         when(questionDto.getPoints()).thenReturn(-5F);
@@ -453,6 +477,20 @@ public class QuestionServiceImplTest extends BaseTest {
 
         verify(questionRepository).save(question);
         verify(integrationService, never()).update(any(), any());
+    }
+
+    @Test
+    public void testUpdateQuestionPageBreakSetsAllowPrevious() throws NegativePointsException, IntegrationNotFoundException, edu.iu.terracotta.dao.exceptions.integrations.IntegrationNotMatchingException,
+            edu.iu.terracotta.dao.exceptions.integrations.IntegrationConfigurationNotFoundException, edu.iu.terracotta.dao.exceptions.integrations.IntegrationConfigurationNotMatchingException,
+            IntegrationClientNotFoundException {
+        when(question.getQuestionType()).thenReturn(QuestionTypes.PAGE_BREAK);
+        when(questionDto.isAllowPrevious()).thenReturn(true);
+        Map<Question, QuestionDto> map = new HashMap<>();
+        map.put(question, questionDto);
+
+        questionService.updateQuestion(map);
+
+        verify(question).setAllowPrevious(true);
     }
 
     @Test

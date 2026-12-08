@@ -8,7 +8,7 @@
     type="button"
     @click.prevent="$emit('back')"
   >
-    Back
+    Previous
   </v-btn>
 
   <v-btn

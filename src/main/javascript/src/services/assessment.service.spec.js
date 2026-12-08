@@ -161,7 +161,8 @@ describe("assessmentService", () => {
           questionType: "ESSAY",
           points: 10,
           html: "<p>Q</p>",
-          integrationClientId: "client-1"
+          integrationClientId: "client-1",
+          allowPrevious: false
         })
       });
       expect(result).toEqual({ data: { questionId: 7 }, status: 200 });

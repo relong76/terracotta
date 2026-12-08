@@ -12,6 +12,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.annotations.ColumnDefault;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -54,6 +57,11 @@ public class Question extends UuidAwareEntity {
 
     @Enumerated(EnumType.STRING)
     private RegradeOption regradeOption;
+
+    // page breaks only: whether the student can go back to the page before this break
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean allowPrevious;
 
     @OneToOne(mappedBy = "question", fetch = FetchType.LAZY)
     private Integration integration;

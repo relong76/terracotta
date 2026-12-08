@@ -349,6 +349,7 @@ public class ExperimentExportServiceImpl implements ExperimentExportService {
                         .questionOrder(question.getQuestionOrder())
                         .questionType(question.getQuestionType())
                         .randomizeAnswers(randomizeAnswers)
+                        .allowPrevious(question.isAllowPrevious())
                         .regradeOption(question.getRegradeOption())
                         .build();
                 }

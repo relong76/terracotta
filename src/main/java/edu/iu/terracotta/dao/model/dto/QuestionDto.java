@@ -28,6 +28,7 @@ public class QuestionDto {
     private String questionType;
     private List<AnswerDto> answers;
     private boolean randomizeAnswers; // only applies to 'MC' questions
+    private boolean allowPrevious; // only applies to 'PAGE_BREAK' questions
     private IntegrationDto integration; // only for "external integration"; only for response data
     private UUID integrationClientId; // only for creating a new question with "external integration" type
 
