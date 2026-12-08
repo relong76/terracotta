@@ -409,13 +409,13 @@ describe("AssignmentScores", () => {
   it.each([
     ["MOST_RECENT", [true, true], "All submissions have been graded", "text-success"],
     ["MOST_RECENT", [false, true], "All submissions have been graded", "text-success"],
-    ["MOST_RECENT", [true, false], "Some submissions are ungraded", "text-warning"],
+    ["MOST_RECENT", [true, false], "Some submissions are ungraded", null],
     ["MOST_RECENT", [false, false], "No submissions have been graded", "text-error"],
     ["HIGHEST", [true, true], "All submissions have been graded", "text-success"],
-    ["HIGHEST", [false, true], "Some submissions are ungraded", "text-warning"],
+    ["HIGHEST", [false, true], "Some submissions are ungraded", null],
     ["HIGHEST", [false, false], "No submissions have been graded", "text-error"],
     ["AVERAGE", [true, true], "All submissions have been graded", "text-success"],
-    ["AVERAGE", [true, false], "Some submissions are ungraded", "text-warning"],
+    ["AVERAGE", [true, false], "Some submissions are ungraded", null],
     ["AVERAGE", [false, false], "No submissions have been graded", "text-error"]
   ])("shows the %s grading status for attempts graded %j", async (scheme, [earlierGraded, latestGraded], label, colorClass) => {
     const submission = (dateSubmitted, graded) => ({
@@ -446,7 +446,13 @@ describe("AssignmentScores", () => {
     // the check sits after the student's name
     expect(status.element.compareDocumentPosition(wrapper.find(".link-student-name").element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(status.attributes("aria-label")).toBe(label);
-    expect(status.classes()).toContain(colorClass);
+    if (colorClass) {
+      expect(status.classes()).toContain(colorClass);
+    } else {
+      // partly graded is the app's yellow, not the theme's orange warning color
+      expect(status.classes()).not.toContain("text-warning");
+      expect(status.attributes("style")).toContain("var(--yellow-base)");
+    }
 
     // hovering the check shows the same text as help
     await status.trigger("mouseenter");

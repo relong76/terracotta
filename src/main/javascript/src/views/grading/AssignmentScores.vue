@@ -231,7 +231,8 @@ const calculateScore = (subs, scheme) => {
 
 const GRADING_STATUSES = {
   graded: { key: "graded", color: "success", label: "All submissions have been graded" },
-  partial: { key: "partial", color: "warning", label: "Some submissions are ungraded" },
+  // the theme's warning color is orange, so use the app's yellow
+  partial: { key: "partial", color: "var(--yellow-base)", label: "Some submissions are ungraded" },
   ungraded: { key: "ungraded", color: "error", label: "No submissions have been graded" }
 };
 
