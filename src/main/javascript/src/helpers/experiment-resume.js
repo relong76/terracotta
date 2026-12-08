@@ -47,6 +47,12 @@ export function experimentResumeRoute(experiment) {
   }
 
   if (isNotSet(experiment.distributionType)) {
+    // an "All conditions" experiment has no Distribution step; its even distribution is saved with
+    // the selection method, so one set up before that was the case picks the method again
+    if (experiment.exposureType === "WITHIN") {
+      return "ExperimentParticipationSelectionMethod";
+    }
+
     return experiment.participationType === "MANUAL"
       ? "ParticipationTypeManualSelection"
       : "ParticipationDistribution";

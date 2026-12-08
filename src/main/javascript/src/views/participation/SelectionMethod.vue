@@ -336,6 +336,15 @@ const setParticipationType = async type => {
     participationType: type
   };
 
+  // an "All conditions" experiment has no Distribution step, so it always distributes evenly
+  if (
+    experiment.exposureType === "WITHIN" &&
+    !experiment.started &&
+    (!experiment.distributionType || experiment.distributionType === "NOSET")
+  ) {
+    experiment.distributionType = "EVEN";
+  }
+
   const experimentId = experiment.experimentId;
   const step = "participation_type";
 

@@ -120,6 +120,66 @@ describe("ExperimentSteps", () => {
     });
   });
 
+  it("sends Back from the summary past Distribution for an All conditions experiment", async () => {
+    routeRef.name = "ParticipationSummary";
+    routeRef.meta = {
+      currentSection: "participation",
+      currentStep: "participation_summary",
+      previousStep: "ParticipationDistribution",
+      previousStepSingleCondition: "ExperimentParticipationSelectionMethod",
+      stepActionText: null
+    };
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: {
+        experimentId: 5,
+        exposureType: "WITHIN",
+        participationType: "AUTO",
+        conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+      }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      const back = wrapper
+        .findAllComponents({ name: "RouterLink" })
+        .find(link => link.text().includes("Back"));
+
+      expect(back.props("to")).toEqual({ name: "ExperimentParticipationSelectionMethod" });
+    });
+  });
+
+  it("keeps Back from the summary on Distribution for an Only one condition experiment", async () => {
+    routeRef.name = "ParticipationSummary";
+    routeRef.meta = {
+      currentSection: "participation",
+      currentStep: "participation_summary",
+      previousStep: "ParticipationDistribution",
+      previousStepSingleCondition: "ExperimentParticipationSelectionMethod",
+      stepActionText: null
+    };
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: {
+        experimentId: 5,
+        exposureType: "BETWEEN",
+        participationType: "AUTO",
+        conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+      }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      const back = wrapper
+        .findAllComponents({ name: "RouterLink" })
+        .find(link => link.text().includes("Back"));
+
+      expect(back.props("to")).toEqual({ name: "ParticipationDistribution" });
+    });
+  });
+
   it("fetches the experiment by the route's experimentId on mount", async () => {
     mountSteps();
 

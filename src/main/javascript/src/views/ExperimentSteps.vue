@@ -10,6 +10,7 @@
             :current-section="currentSection"
             :current-step="currentStep"
             :participation-type="experiment.participationType"
+            :exposure-type="experiment.exposureType"
           />
         </aside>
 
@@ -167,8 +168,16 @@ const editModePage = computed(() => {
     return editMode.value.callerPage.name;
   }
 
+  // an "All conditions" experiment skips Distribution, so Back from the summary skips it too
+  const skipsPreviousStep =
+    singleConditionExperiment.value ||
+    (
+      experiment.value?.exposureType === "WITHIN" &&
+      route.meta.previousStep === "ParticipationDistribution"
+    );
+
   if (
-    singleConditionExperiment.value &&
+    skipsPreviousStep &&
     route.meta.previousStepSingleCondition
   ) {
     return route.meta.previousStepSingleCondition;

@@ -63,6 +63,8 @@ import { configuration as configurationModule } from "@/store/configuration.modu
 import { consent as consentModule } from "@/store/consent.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 
+import { skipsDistribution } from "@/helpers/distribution.js";
+
 defineOptions({
   name: "ParticipationTypeConsentFile"
 });
@@ -101,7 +103,7 @@ const saveExitPage = computed(() => {
 });
 
 const nextPage = computed(() => {
-  return singleConditionExperiment.value
+  return skipDistribution.value
     ? "ParticipationSummary"
     : "ParticipationDistribution";
 });
@@ -110,12 +112,8 @@ const consentFileExists = computed(() => {
   return pdfFile.value != null;
 });
 
-const conditions = computed(() => {
-  return props.experiment.conditions || [];
-});
-
-const singleConditionExperiment = computed(() => {
-  return conditions.value.length === 1;
+const skipDistribution = computed(() => {
+  return skipsDistribution(props.experiment);
 });
 
 const isNewExperiment = computed(() => {

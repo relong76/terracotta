@@ -9,3 +9,4 @@ export * from "./experiment-resume";
 export * from "./sort";
 export * from "./is-email";
 export * from "./is-url";
+export * from "./distribution";

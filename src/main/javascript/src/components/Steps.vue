@@ -94,6 +94,10 @@ const props = defineProps({
   participationType: {
     type: String,
     required: true
+  },
+  exposureType: {
+    type: String,
+    default: ""
   }
 });
 
@@ -140,6 +144,11 @@ const generateSteps = () => {
       key: "select_participants",
       name: "Select Participants"
     });
+  }
+
+  // an "All conditions" experiment gives every student every condition, so it has no Distribution step
+  if (props.exposureType === "WITHIN") {
+    return steps;
   }
 
   if (

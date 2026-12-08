@@ -154,6 +154,29 @@ describe("ParticipationTypeConsentFile", () => {
     });
   });
 
+  it("navigates straight to the summary page for an All conditions experiment", async () => {
+    consentService.create.mockResolvedValue({ status: 200 });
+
+    const wrapper = mountView({
+      exposureType: "WITHIN",
+      conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+    });
+
+    const file = makeFile();
+    await wrapper.find(".drop-zone").trigger("drop", {
+      dataTransfer: { files: [file] }
+    });
+    await flush();
+
+    await findNextButton(wrapper).trigger("click");
+    await flush();
+
+    expect(push).toHaveBeenCalledWith({
+      name: "ParticipationSummary",
+      params: { experiment: 1 }
+    });
+  });
+
   it("shows an error dialog and does not navigate when the upload fails", async () => {
     consentService.create.mockRejectedValue(new Error("upload failed"));
 
