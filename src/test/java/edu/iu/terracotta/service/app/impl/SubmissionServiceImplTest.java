@@ -1098,6 +1098,32 @@ public class SubmissionServiceImplTest extends BaseTest {
         verify(integrationLaunchService).buildUrl(submission, 0, submission.getIntegration());
     }
 
+    // toDto graded flag
+
+    @Test
+    public void testToDtoGradedWhenSubmittedAndNothingNeedsGrading() {
+        when(submission.getDateSubmitted()).thenReturn(new Timestamp(System.currentTimeMillis()));
+
+        assertTrue(submissionService.toDto(submission, false, false).isGraded());
+    }
+
+    @Test
+    public void testToDtoNotGradedWhenAnEssayStillNeedsGrading() {
+        when(submission.getDateSubmitted()).thenReturn(new Timestamp(System.currentTimeMillis()));
+        when(question.getQuestionType()).thenReturn(QuestionTypes.ESSAY);
+        when(question.getPoints()).thenReturn(5F);
+        when(questionSubmission.getAlteredGrade()).thenReturn(null);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+    }
+
+    @Test
+    public void testToDtoNotGradedWhenNotSubmitted() {
+        when(submission.getDateSubmitted()).thenReturn(null);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+    }
+
     // isManualGradingNeeded
 
     @Test
