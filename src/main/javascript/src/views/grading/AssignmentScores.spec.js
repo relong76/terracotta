@@ -407,16 +407,16 @@ describe("AssignmentScores", () => {
 
   // [earlier attempt graded, latest attempt graded]
   it.each([
-    ["MOST_RECENT", [true, true], "Graded", "text-success"],
-    ["MOST_RECENT", [false, true], "Graded", "text-success"],
-    ["MOST_RECENT", [true, false], "Partially graded", "text-warning"],
-    ["MOST_RECENT", [false, false], "Not graded", "text-error"],
-    ["HIGHEST", [true, true], "Graded", "text-success"],
-    ["HIGHEST", [false, true], "Partially graded", "text-warning"],
-    ["HIGHEST", [false, false], "Not graded", "text-error"],
-    ["AVERAGE", [true, true], "Graded", "text-success"],
-    ["AVERAGE", [true, false], "Partially graded", "text-warning"],
-    ["AVERAGE", [false, false], "Not graded", "text-error"]
+    ["MOST_RECENT", [true, true], "All submissions have been graded", "text-success"],
+    ["MOST_RECENT", [false, true], "All submissions have been graded", "text-success"],
+    ["MOST_RECENT", [true, false], "Some submissions are ungraded", "text-warning"],
+    ["MOST_RECENT", [false, false], "No submissions have been graded", "text-error"],
+    ["HIGHEST", [true, true], "All submissions have been graded", "text-success"],
+    ["HIGHEST", [false, true], "Some submissions are ungraded", "text-warning"],
+    ["HIGHEST", [false, false], "No submissions have been graded", "text-error"],
+    ["AVERAGE", [true, true], "All submissions have been graded", "text-success"],
+    ["AVERAGE", [true, false], "Some submissions are ungraded", "text-warning"],
+    ["AVERAGE", [false, false], "No submissions have been graded", "text-error"]
   ])("shows the %s grading status for attempts graded %j", async (scheme, [earlierGraded, latestGraded], label, colorClass) => {
     const submission = (dateSubmitted, graded) => ({
       participantId: 1, dateSubmitted, graded, alteredCalculatedGrade: 5,
@@ -446,6 +446,13 @@ describe("AssignmentScores", () => {
     expect(wrapper.find("thead").text()).toContain("Graded");
     expect(status.attributes("aria-label")).toBe(label);
     expect(status.classes()).toContain(colorClass);
+
+    // hovering the check shows the same text as help
+    await status.trigger("mouseenter");
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain(label);
+    });
+    wrapper.unmount();
   });
 
   it("shows a processing status and alert while a file archive is being prepared", async () => {
