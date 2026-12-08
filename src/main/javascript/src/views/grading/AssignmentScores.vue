@@ -118,13 +118,6 @@
               >
                 Score (out of {{ selectedTreatment.assessmentDto?.maxPoints }})
               </th>
-              <th
-                scope="col"
-                class="text-center"
-                style="width:120px;"
-              >
-                Graded
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -134,6 +127,22 @@
             >
               <tr v-if="participant.submission">
                 <td>
+                  <v-tooltip
+                    :text="participant.gradingStatus.label"
+                    location="top"
+                  >
+                    <template #activator="{ props: tooltipProps }">
+                      <v-icon
+                        v-bind="tooltipProps"
+                        :color="participant.gradingStatus.color"
+                        :aria-label="participant.gradingStatus.label"
+                        class="grading-status mr-2"
+                        role="img"
+                      >
+                        mdi-check-circle
+                      </v-icon>
+                    </template>
+                  </v-tooltip>
                   <router-link
                     :to="{
                       name: 'StudentSubmissionGrading',
@@ -154,24 +163,6 @@
                 </td>
                 <td>
                   <span>{{ participant.scoreToDisplay }}</span>
-                </td>
-                <td class="text-center">
-                  <v-tooltip
-                    :text="participant.gradingStatus.label"
-                    location="top"
-                  >
-                    <template #activator="{ props: tooltipProps }">
-                      <v-icon
-                        v-bind="tooltipProps"
-                        :color="participant.gradingStatus.color"
-                        :aria-label="participant.gradingStatus.label"
-                        class="grading-status"
-                        role="img"
-                      >
-                        mdi-check-circle
-                      </v-icon>
-                    </template>
-                  </v-tooltip>
                 </td>
               </tr>
             </template>
