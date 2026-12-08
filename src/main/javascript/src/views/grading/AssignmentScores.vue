@@ -156,15 +156,22 @@
                   <span>{{ participant.scoreToDisplay }}</span>
                 </td>
                 <td class="text-center">
-                  <v-icon
-                    :color="participant.gradingStatus.color"
-                    :aria-label="participant.gradingStatus.label"
-                    :title="participant.gradingStatus.label"
-                    class="grading-status"
-                    role="img"
+                  <v-tooltip
+                    :text="participant.gradingStatus.label"
+                    location="top"
                   >
-                    mdi-check-circle
-                  </v-icon>
+                    <template #activator="{ props: tooltipProps }">
+                      <v-icon
+                        v-bind="tooltipProps"
+                        :color="participant.gradingStatus.color"
+                        :aria-label="participant.gradingStatus.label"
+                        class="grading-status"
+                        role="img"
+                      >
+                        mdi-check-circle
+                      </v-icon>
+                    </template>
+                  </v-tooltip>
                 </td>
               </tr>
             </template>
@@ -232,9 +239,9 @@ const calculateScore = (subs, scheme) => {
 };
 
 const GRADING_STATUSES = {
-  graded: { key: "graded", color: "success", label: "Graded" },
-  partial: { key: "partial", color: "warning", label: "Partially graded" },
-  ungraded: { key: "ungraded", color: "error", label: "Not graded" }
+  graded: { key: "graded", color: "success", label: "All submissions have been graded" },
+  partial: { key: "partial", color: "warning", label: "Some submissions are ungraded" },
+  ungraded: { key: "ungraded", color: "error", label: "No submissions have been graded" }
 };
 
 // whether the submissions that make up the score have been graded: Most Recent only counts the
