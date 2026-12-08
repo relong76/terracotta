@@ -55,7 +55,10 @@
         </Draggable>
       </v-expansion-panels>
 
-      <PageBreak v-if="questionPage.pageBreakAfter" />
+      <PageBreak
+        v-if="questionPage.pageBreakAfter"
+        :allow-previous="questionPage.pageBreakAllowsPrevious"
+      />
     </div>
   </div>
 </template>

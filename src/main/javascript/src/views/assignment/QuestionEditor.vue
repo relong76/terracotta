@@ -279,6 +279,20 @@ const handleDeleteQuestion = async question => {
 };
 
 const addPageBreakAfter = async () => {
+  const choice = await Swal.fire({
+    text: "Allow navigation to previous page?",
+    showDenyButton: true,
+    showCancelButton: true,
+    confirmButtonText: "Yes",
+    denyButtonText: "No",
+    cancelButtonText: "Cancel"
+  });
+
+  // Cancel (or closing the dialog) leaves the questions as they are
+  if (!choice?.isConfirmed && !choice?.isDenied) {
+    return;
+  }
+
   try {
     const insertIndex = questionIndex.value + 1;
 
@@ -291,7 +305,9 @@ const addPageBreakAfter = async () => {
         insertIndex,
         "PAGE_BREAK",
         0,
-        ""
+        "",
+        null,
+        Boolean(choice.isConfirmed)
       ],
       questionIndex: insertIndex
     });

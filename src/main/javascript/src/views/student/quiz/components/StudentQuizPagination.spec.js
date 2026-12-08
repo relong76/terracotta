@@ -19,7 +19,7 @@ describe("StudentQuizPagination", () => {
     expect(wrapper.findAllComponents({ name: "VBtn" })).toHaveLength(0);
   });
 
-  it("renders a disabled Back button that does not emit 'back' when clicked", async () => {
+  it("renders a disabled Previous button that does not emit 'back' when clicked", async () => {
     const wrapper = mountComponent(StudentQuizPagination, {
       props: {
         ...baseProps,
@@ -30,14 +30,14 @@ describe("StudentQuizPagination", () => {
 
     const buttons = wrapper.findAllComponents({ name: "VBtn" });
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].text()).toBe("Back");
+    expect(buttons[0].text()).toBe("Previous");
     expect(buttons[0].props("disabled")).toBe(true);
 
     await buttons[0].trigger("click");
     expect(wrapper.emitted("back")).toBeFalsy();
   });
 
-  it("emits 'back' when an enabled Back button is clicked", async () => {
+  it("emits 'back' when an enabled Previous button is clicked", async () => {
     const wrapper = mountComponent(StudentQuizPagination, {
       props: {
         ...baseProps,
