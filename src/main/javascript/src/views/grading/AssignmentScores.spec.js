@@ -443,8 +443,8 @@ describe("AssignmentScores", () => {
     await wrapper.vm.$nextTick();
 
     const status = wrapper.find(".grading-status");
-    // the check sits before the student's name
-    expect(status.element.compareDocumentPosition(wrapper.find(".link-student-name").element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // the check sits after the student's name
+    expect(status.element.compareDocumentPosition(wrapper.find(".link-student-name").element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(status.attributes("aria-label")).toBe(label);
     expect(status.classes()).toContain(colorClass);
 
