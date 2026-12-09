@@ -130,7 +130,7 @@ describe("ParticipationSummary", () => {
       ["Treatment B", "16.67%"]
     ]);
 
-    const pills = table.findAll(".defaultPill");
+    const pills = table.findAll(".default-pill");
     expect(pills).toHaveLength(1);
     expect(pills[0].element.closest("tr").textContent).toContain("Control");
   });

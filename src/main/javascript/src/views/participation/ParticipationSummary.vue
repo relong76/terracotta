@@ -67,16 +67,10 @@
                   <td>
                     {{ condition.name }}
 
-                    <v-chip
+                    <DefaultPill
                       v-if="condition.defaultCondition"
-                      class="ml-3 defaultPill"
-                      color="primary"
-                      density="compact"
-                      variant="flat"
-                    >
-                      <v-icon>mdi-check</v-icon>
-                      <span class="defaultPill__label">Default</span>
-                    </v-chip>
+                      class="ml-3"
+                    />
                   </td>
                   <td class="text-right">{{ condition.percent }}</td>
                 </tr>
@@ -172,6 +166,7 @@ import {
 
 import { deleteAttributesFromElement } from "@/helpers/ui-utils.js";
 
+import DefaultPill from "@/components/chip/DefaultPill.vue";
 import Spinner from "@/components/Spinner.vue";
 
 import VuePdfEmbed from "vue-pdf-embed";
@@ -351,22 +346,15 @@ defineExpose({
     font-variant-numeric: tabular-nums;
   }
 
-  // the same pill as the experiment summary's default condition. The table's
-  // .v-data-table--no-outline makes everything in it black and 16px (with !important), so the
-  // pill's text needs !important too, and a more specific selector to win
-  .v-table.custom-distribution .defaultPill {
+  // the table's .v-data-table--no-outline makes everything in it black and 16px (with
+  // !important), so the Default pill's text needs !important too, and a more specific
+  // selector to win
+  .v-table.custom-distribution .default-pill {
     color: white !important;
 
-    .defaultPill__label {
+    .default-pill__label {
       color: white !important;
       font-size: 14px !important;
-    }
-
-    .v-icon {
-      color: white;
-      margin-right: 5px;
-      font-size: 18px;
-      vertical-align: text-bottom;
     }
   }
 
