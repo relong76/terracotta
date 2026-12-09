@@ -7,11 +7,11 @@
     class="my-0 mt-2 px-0"
   >
     <v-card
-      class="no-outcomes-selected pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
+      class="no-outcomes-selected d-flex align-center pa-5 mx-auto rounded-lg"
       variant="outlined"
     >
       <p
-        class="pb-0"
+        class="ma-0 pa-0"
       >
         Results will appear here when you choose an outcome for your exposure set(s).
       </p>
@@ -65,15 +65,18 @@ const changeType = (newType) => {
 };
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 div.container-output {
   > .v-row {
     width: 100%;
     margin: 10px 0;
   }
+  // set the background here: bg-blue-lighten-5 (a Vuetify color utility class) never
+  // generates any CSS in this project's build, which left the card white
   & .no-outcomes-selected {
-      width: 100%;
-      border-color: rgba(29, 157, 255, 0.6) !important;
-    }
+    width: 100%;
+    background-color: map.get($blue, "lighten-5");
+    border-color: rgba(29, 157, 255, 0.6) !important;
+  }
 }
 </style>
