@@ -92,9 +92,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -104,6 +106,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @SuppressWarnings({"PMD.PreserveStackTrace", "PMD.GuardLogStatement", "PMD.MethodNamingConventions"})
 public class SubmissionServiceImpl implements SubmissionService {
+
+    // questions an instructor grades by hand
+    private static final List<QuestionTypes> MANUALLY_GRADED_QUESTION_TYPES = List.of(QuestionTypes.ESSAY, QuestionTypes.FILE);
+
 
     private final AnswerEssaySubmissionRepository answerEssaySubmissionRepository;
     private final AnswerFileSubmissionRepository answerFileSubmissionRepository;
@@ -266,6 +272,16 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public SubmissionDto toDto(Submission submission, boolean questionSubmissions, boolean submissionComments) {
+        return toDto(submission, questionSubmissions, submissionComments, null);
+    }
+
+    @Override
+    public Set<Long> findSubmissionIdsAwaitingManualGrade(long assessmentId) {
+        return new HashSet<>(questionSubmissionRepository.findSubmissionIdsAwaitingManualGrade(assessmentId, MANUALLY_GRADED_QUESTION_TYPES));
+    }
+
+    @Override
+    public SubmissionDto toDto(Submission submission, boolean questionSubmissions, boolean submissionComments, Set<Long> submissionIdsAwaitingManualGrade) {
         SubmissionDto submissionDto = SubmissionDto.builder().build();
         submissionDto.setSubmissionId(submission.getUuid());
         submissionDto.setParticipantId(submission.getParticipant().getUuid());
@@ -282,8 +298,12 @@ public class SubmissionServiceImpl implements SubmissionService {
         submissionDto.setQuestionSubmissionDtoList(Collections.emptyList());
         submissionDto.setSubmissionCommentDtoList(Collections.emptyList());
         submissionDto.setGradeOverridden(submission.isGradeOverridden());
-        // a submitted submission is graded once nothing in it is waiting on the instructor
-        submissionDto.setGraded(submission.getDateSubmitted() != null && !isManualGradingNeeded(submission));
+        // a submitted submission is graded once nothing in it is waiting on the instructor. Given the
+        // assessment's submissions still waiting on a grade, it's worked out without a query
+        boolean manualGradingNeeded = submissionIdsAwaitingManualGrade == null
+            ? isManualGradingNeeded(submission)
+            : !assessmentSubmissionService.isGradeAltered(submission) && submissionIdsAwaitingManualGrade.contains(submission.getSubmissionId());
+        submissionDto.setGraded(submission.getDateSubmitted() != null && !manualGradingNeeded);
         submissionDto.setIntegrationFeedbackEnabled(false);
 
         // build launch URL for any integration-type submissions
@@ -602,6 +622,7 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public boolean isManualGradingNeeded(Submission submission) {
+        // MANUALLY_GRADED_QUESTION_TYPES, for one submission
         // If the submission's grade has been altered, then the entire submission has been manually graded.
         // If any of the ESSAY/FILE questions with positive max points have a null alteredGrade, then the assessment still needs to be manually graded.
         return !assessmentSubmissionService.isGradeAltered(submission)
