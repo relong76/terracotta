@@ -172,8 +172,19 @@ describe("ParticipationTypeConsentTitle", () => {
         props: { experiment: { experimentId: 1 } }
       });
 
-      expect(toggle(wrapper).props("label")).toBe("Display consent page prior to launching the assignment for students who have not yet responded");
+      expect(toggle(wrapper).props("label")).toBe("Redirect students to the consent assignment if they have not consented before accessing an experimentally manipulated assignment.");
       expect(toggle(wrapper).props("modelValue")).toBe(false);
+    });
+
+    it("explains what enabling and disabling it does", () => {
+      const wrapper = mountComponent(ParticipationTypeConsentTitle, {
+        props: { experiment: { experimentId: 1 } }
+      });
+      const tooltip = wrapper.findComponent({ name: "VTooltip" });
+
+      expect(wrapper.find(".show-consent-to-pending-help").exists()).toBe(true);
+      expect(tooltip.exists()).toBe(true);
+      expect(tooltip.props("location")).toBe("top");
     });
 
     it("is on for an experiment that turned it on", () => {
