@@ -156,7 +156,7 @@
                         class="grading-status ml-2"
                         role="img"
                       >
-                        mdi-check-circle
+                        {{ participant.gradingStatus.icon }}
                       </v-icon>
                     </template>
                   </v-tooltip>
@@ -230,10 +230,10 @@ const calculateScore = (subs, scheme) => {
 };
 
 const GRADING_STATUSES = {
-  graded: { key: "graded", color: "success", label: "All submissions have been graded" },
+  graded: { key: "graded", color: "success", icon: "mdi-check-circle", label: "All submissions have been graded" },
   // the theme's warning color is orange, so use the app's yellow
-  partial: { key: "partial", color: "var(--yellow-base)", label: "Some submissions are ungraded" },
-  ungraded: { key: "ungraded", color: "error", label: "No submissions have been graded" }
+  partial: { key: "partial", color: "var(--yellow-base)", icon: "mdi-alert-circle", label: "Some submissions are ungraded" },
+  ungraded: { key: "ungraded", color: "error", icon: "mdi-minus-circle", label: "No submissions have been graded" }
 };
 
 // whether the submissions that make up the score have been graded: Most Recent only counts the

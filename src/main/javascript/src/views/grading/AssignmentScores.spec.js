@@ -443,9 +443,14 @@ describe("AssignmentScores", () => {
     await wrapper.vm.$nextTick();
 
     const status = wrapper.find(".grading-status");
-    // the check sits after the student's name
+    // the status icon sits after the student's name
     expect(status.element.compareDocumentPosition(wrapper.find(".link-student-name").element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(status.attributes("aria-label")).toBe(label);
+    expect(status.classes()).toContain({
+      "All submissions have been graded": "mdi-check-circle",
+      "Some submissions are ungraded": "mdi-alert-circle",
+      "No submissions have been graded": "mdi-minus-circle"
+    }[label]);
     if (colorClass) {
       expect(status.classes()).toContain(colorClass);
     } else {
@@ -454,7 +459,7 @@ describe("AssignmentScores", () => {
       expect(status.attributes("style")).toContain("var(--yellow-base)");
     }
 
-    // hovering the check shows the same text as help
+    // hovering the icon shows the same text as help
     await status.trigger("mouseenter");
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain(label);
