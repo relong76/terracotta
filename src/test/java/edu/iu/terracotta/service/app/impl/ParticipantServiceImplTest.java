@@ -542,25 +542,63 @@ public class ParticipantServiceImplTest extends BaseTest {
         verify(participantRepository, never()).saveAll(any());
     }
 
+    // the student launched an experimentally manipulated assignment (ID 99, two versions) and has no
+    // submissions yet
+    private void launchesAManipulatedAssignment() {
+        Assignment launched = mock(Assignment.class);
+        when(launched.getAssignmentId()).thenReturn(99L);
+        when(assignmentRepository.findByExposure_Experiment_ExperimentIdAndLmsAssignmentId(1L, "1")).thenReturn(Optional.of(launched));
+        when(treatmentRepository.findByAssignment_AssignmentIdOrderByCondition_ConditionIdAsc(99L)).thenReturn(List.of(treatment, treatment));
+        when(submissionRepository.findByParticipant_Id(anyLong())).thenReturn(List.of());
+    }
+
     @Test
-    public void testConsentIsntPendingForAStudentWhoHasLaunchedAnAssignment() {
+    public void testConsentIsntPendingForAStudentWhoHasOpenedAManipulatedAssignment() {
         when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
         when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
         when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(participant);
         when(participant.getConsent()).thenReturn(null);
+        launchesAManipulatedAssignment();
+        assertTrue(participantService.isConsentPending(1L, securedInfo));
 
-        // skipped the form, or launched before it was asked for: their launch left them out of the study
-        when(submissionRepository.existsByParticipant_Id(participant.getParticipantId())).thenReturn(true);
+        // opened an "only one version" assignment (ID 1): still a possible participant, so still asked
+        when(submissionRepository.findByParticipant_Id(anyLong())).thenReturn(List.of(submission));
+        when(treatmentRepository.findByAssignment_AssignmentIdOrderByCondition_ConditionIdAsc(1L)).thenReturn(List.of(treatment));
+        assertTrue(participantService.isConsentPending(1L, securedInfo));
+
+        // skipped the form on a manipulated assignment, or opened one before it was asked for: that
+        // launch left them out of the study
+        when(treatmentRepository.findByAssignment_AssignmentIdOrderByCondition_ConditionIdAsc(1L)).thenReturn(List.of(treatment, treatment));
+        assertFalse(participantService.isConsentPending(1L, securedInfo));
+    }
+
+    // an "only one version" assignment, or any assignment of a single condition experiment, opens
+    // without the form
+    @Test
+    public void testConsentIsOnlyPendingBeforeAManipulatedAssignment() {
+        when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
+        when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
+        when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(null);
+        launchesAManipulatedAssignment();
+        assertTrue(participantService.isConsentPending(1L, securedInfo));
+
+        when(treatmentRepository.findByAssignment_AssignmentIdOrderByCondition_ConditionIdAsc(99L)).thenReturn(List.of(treatment));
         assertFalse(participantService.isConsentPending(1L, securedInfo));
 
-        when(submissionRepository.existsByParticipant_Id(participant.getParticipantId())).thenReturn(false);
-        assertTrue(participantService.isConsentPending(1L, securedInfo));
+        // not an assignment of this experiment
+        when(assignmentRepository.findByExposure_Experiment_ExperimentIdAndLmsAssignmentId(1L, "1")).thenReturn(Optional.empty());
+        assertFalse(participantService.isConsentPending(1L, securedInfo));
+
+        // not launched as an assignment
+        when(securedInfo.getLmsAssignmentId()).thenReturn(null);
+        assertFalse(participantService.isConsentPending(1L, securedInfo));
     }
 
     // the instructor turned off showing the form before assignments: it's only answered from the
     // consent assignment, and the LMS isn't asked whether that's published
     @Test
     public void testConsentIsntPendingWhenTheFormIsntShownBeforeAssignments() throws ApiException, TerracottaConnectorException {
+        launchesAManipulatedAssignment();
         when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
         when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
         when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(null);
@@ -575,6 +613,7 @@ public class ParticipantServiceImplTest extends BaseTest {
 
     @Test
     public void testConsentIsOnlyPendingWhenItsPublishedInTheLms() throws ApiException, TerracottaConnectorException {
+        launchesAManipulatedAssignment();
         when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
         when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
         when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(null);
@@ -606,11 +645,12 @@ public class ParticipantServiceImplTest extends BaseTest {
         when(participantRepository.findByExperiment_ExperimentIdAndLtiUserEntity_UserKey(1L, securedInfo.getUserId())).thenReturn(participant);
 
         assertFalse(participantService.isConsentPending(1L, securedInfo));
-        verify(submissionRepository, never()).existsByParticipant_Id(anyLong());
+        verify(submissionRepository, never()).findByParticipant_Id(anyLong());
     }
 
     @Test
     public void testIsConsentPending() {
+        launchesAManipulatedAssignment();
         when(experimentRepository.findByExperimentId(1L)).thenReturn(experiment);
         when(experiment.getParticipationType()).thenReturn(ParticipationTypes.CONSENT);
 

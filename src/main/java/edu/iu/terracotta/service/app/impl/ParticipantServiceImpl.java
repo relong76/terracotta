@@ -1166,16 +1166,33 @@ public class ParticipantServiceImpl implements ParticipantService {
             return false;
         }
 
-        // a student who has already launched an assignment in this experiment went on without the
-        // form, by skipping it or before it was asked for, and that launch left them out of the
+        // only an experimentally manipulated assignment (more than one version) is held back for the
+        // form: opening an "only one version" assignment, or any assignment of a single condition
+        // experiment, doesn't make a student a non-participant, so they can still consent afterwards
+        if (!isExperimentallyManipulated(experimentId, securedInfo.getLmsAssignmentId())) {
+            return false;
+        }
+
+        // a student who has already opened an experimentally manipulated assignment went on without
+        // the form, by skipping it or before it was asked for, and that launch left them out of the
         // study: the form isn't put before their assignments again (they can still open it
         // themselves, from the consent assignment)
-        if (participant != null && submissionRepository.existsByParticipant_Id(participant.getParticipantId())) {
+        if (participant != null && hasMultiVersionSubmission(participant)) {
             return false;
         }
 
         // the form is only put before assignments once the instructor has published it in the LMS
         return isConsentAssignmentPublished(experiment, securedInfo);
+    }
+
+    private boolean isExperimentallyManipulated(long experimentId, String lmsAssignmentId) {
+        if (lmsAssignmentId == null) {
+            return false;
+        }
+
+        return assignmentRepository.findByExposure_Experiment_ExperimentIdAndLmsAssignmentId(experimentId, lmsAssignmentId)
+            .map(assignment -> treatmentRepository.findByAssignment_AssignmentIdOrderByCondition_ConditionIdAsc(assignment.getAssignmentId()).size() > 1)
+            .orElse(false);
     }
 
     private boolean isConsentAssignmentPublished(Experiment experiment, SecuredInfo securedInfo) {
