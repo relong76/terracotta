@@ -145,18 +145,6 @@ const handleStaticOutcomeSelection = (index, selections) => {
   }
 };
 
-const handleClearedOutcomeSelection = selections => {
-  const altId = selected.value.find(v => isStaticOutcome(v));
-  if (altId) {
-    selections.alternateId.id = altId;
-    selected.value.forEach((value, i) => {
-      if (value !== null) selections.alternateId.exposures.push(selectedExposureIds.value[i]);
-    });
-    return;
-  }
-  selections.outcomeIds = selected.value.filter(v => v !== null);
-};
-
 const handleStandardOutcomeSelection = selections => {
   selected.value = selected.value.map(v => isStaticOutcome(v) ? null : v);
   selections.outcomeIds = selected.value.filter(v => v !== null);
@@ -169,7 +157,9 @@ const onOutcomeSelect = index => {
   if (isStaticOutcome(selectedValue)) {
     handleStaticOutcomeSelection(index, selections);
   } else if (selectedValue == null) {
-    handleClearedOutcomeSelection(selections);
+    // clearing any one exposure set's outcome resets them all, so the instructor starts
+    // the comparison over rather than being left with a partial selection
+    selected.value = selected.value.map(() => null);
   } else {
     handleStandardOutcomeSelection(selections);
   }

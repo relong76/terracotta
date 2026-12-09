@@ -95,6 +95,59 @@ describe("Selector (OutcomeSelector)", () => {
     expect(wrapper.emitted("hasCleared")).toBeTruthy();
   });
 
+  it("clears every exposure set's selection when one is cleared", async () => {
+    const wrapper = await mountSelector({
+      exposures: [
+        { exposureId: "e1", title: "Alpha" },
+        { exposureId: "e2", title: "Beta" }
+      ],
+      outcomes: [
+        { outcomeId: "o1", title: "Outcome A", exposureId: "e1" },
+        { outcomeId: "o2", title: "Outcome B", exposureId: "e2" }
+      ]
+    });
+
+    const selects = wrapper.findAllComponents({ name: "VSelect" });
+    await selects[0].setValue("o1");
+    await selects[1].setValue("o2");
+    await selects[1].setValue(null);
+
+    expect(selects.map(select => select.props("modelValue"))).toEqual([null, null]);
+    expect(wrapper.emitted("hasCleared")).toHaveLength(1);
+  });
+
+  it("clears every exposure set when a static outcome is cleared from one of them", async () => {
+    const wrapper = await mountSelector({
+      exposures: [
+        { exposureId: "e1", title: "Alpha" },
+        { exposureId: "e2", title: "Beta" }
+      ]
+    });
+
+    const selects = wrapper.findAllComponents({ name: "VSelect" });
+    await selects[0].setValue("AVERAGE_ASSIGNMENT_SCORE");
+    await selects[1].setValue(null);
+
+    expect(selects.map(select => select.props("modelValue"))).toEqual([null, null]);
+    expect(wrapper.emitted("hasCleared")).toHaveLength(1);
+  });
+
+  it("clears every exposure set when Delete is pressed on one of them", async () => {
+    const wrapper = await mountSelector({
+      exposures: [
+        { exposureId: "e1", title: "Alpha" },
+        { exposureId: "e2", title: "Beta" }
+      ]
+    });
+
+    const selects = wrapper.findAllComponents({ name: "VSelect" });
+    await selects[0].setValue("TIME_ON_TASK");
+    await selects[0].trigger("keydown", { key: "Delete" });
+
+    expect(selects.map(select => select.props("modelValue"))).toEqual([null, null]);
+    expect(wrapper.emitted("hasCleared")).toBeTruthy();
+  });
+
   it("treats a static outcome selection as an alternate id spanning all exposure sets", async () => {
     const wrapper = await mountSelector({
       exposures: [
