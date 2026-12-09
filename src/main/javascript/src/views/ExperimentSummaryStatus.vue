@@ -287,6 +287,7 @@ import {
 } from "vue-router";
 
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import PageLoading from "@/components/PageLoading.vue";
 
@@ -476,15 +477,9 @@ const handleDeleteOutcome = async (
   exposureId,
   outcomeId
 ) => {
-  const reallyDelete = await Swal.fire({
-    icon: "question",
-    text: "Do you really want to delete?",
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel"
-  });
+  const reallyDelete = await confirmDelete("Do you really want to delete?");
 
-  if (!reallyDelete.isConfirmed) {
+  if (!reallyDelete) {
     return;
   }
 

@@ -35,14 +35,9 @@
             class="text-start"
           >
             {{ title(item) }}
-            <v-chip
+            <OnlyOneVersionChip
               v-if="item.treatments && item.treatments.rows && item.treatments.rows.length == 1"
-              color="lightgrey"
-              class="label-one-version"
-              density="compact"
-            >
-              Only One Version
-            </v-chip>
+            />
           </td>
           <td
             v-if="hasSubmissions(item)"
@@ -123,14 +118,9 @@
                 <span class="mobile-label">{{ titleHeader }}</span>
                 <span class="mobile-value">
                   {{ title(item) }}
-                  <v-chip
+                  <OnlyOneVersionChip
                     v-if="item.treatments && item.treatments.rows && item.treatments.rows.length == 1"
-                    color="lightgrey"
-                    class="label-one-version"
-                    density="compact"
-                  >
-                    Only One Version
-                  </v-chip>
+                  />
                 </span>
               </div>
 
@@ -238,6 +228,7 @@ import { useDisplay } from "vuetify";
 import DataTableTreatment from "./DataTableTreatment.vue";
 import ToolTip from "@/components/ToolTip.vue";
 import { round, percent } from "@/helpers/dashboard/utils.js";
+import OnlyOneVersionChip from "@/components/chip/OnlyOneVersionChip.vue";
 
 defineOptions({
   name: "DataTable"

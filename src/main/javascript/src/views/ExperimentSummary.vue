@@ -309,25 +309,12 @@
 
                             <br />
 
-                            <v-chip
-                              :color="conditionColorMapping[condition.name]"
-                              density="compact"
-                              variant="flat"
-                              label
-                            >
-                              {{ condition.name }}
-                            </v-chip>
+                            <ConditionChip :name="condition.name" />
 
-                            <v-chip
+                            <DefaultPill
                               v-show="condition.defaultCondition"
-                              class="ml-3 defaultPill"
-                              color="primary"
-                              density="compact"
-                              variant="flat"
-                            >
-                              <v-icon>mdi-check</v-icon>
-                              <span>Default</span>
-                            </v-chip>
+                              class="ml-3"
+                            />
                           </label>
                         </template>
 
@@ -463,7 +450,6 @@ import terracottaLogoMark from "@/assets/terracotta_logo_mark.svg";
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { exposures as exposuresModule } from "@/store/exposures.module";
 import { assignment as assignmentModule } from "@/store/assignment.module";
-import { condition as conditionModule } from "@/store/condition.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 import { dataExportRequest as dataExportRequestModule } from "@/store/experiment-data-export.module";
 import { configuration as configurationModule } from "@/store/configuration.module";
@@ -472,6 +458,8 @@ import { consent as consentModule } from "@/store/consent.module";
 import { treatment as treatmentModule } from "@/store/treatment.module";
 import { assessment as assessmentModule } from "@/store/assessment.module";
 import { container as messagingContainerModule } from "@/store/messaging/container.module";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
+import DefaultPill from "@/components/chip/DefaultPill.vue";
 
 defineOptions({
   name: "ExperimentSummary"
@@ -484,7 +472,6 @@ const route = useRoute();
 const experimentStore = experimentModule();
 const exposuresStore = exposuresModule();
 const assignmentStore = assignmentModule();
-const conditionStore = conditionModule();
 const navigationStore = navigationModule();
 const dataExportRequestStore = dataExportRequestModule();
 const configurationStore = configurationModule();
@@ -514,7 +501,6 @@ const experiment = computed(() => experimentStore.experiment);
 const conditions = computed(() => experimentStore.conditions);
 const exposures = computed(() => exposuresStore.exposures);
 const assignments = computed(() => assignmentStore.assignments);
-const conditionColorMapping = computed(() => conditionStore.conditionColorMapping);
 const editMode = computed(() => navigationStore.editMode);
 const dataExportRequests = computed(() => dataExportRequestStore.dataExportRequests);
 const configurations = computed(() => configurationStore.get);
@@ -1227,17 +1213,6 @@ table {
 
     .assignmentExpansion:not(:last-child) {
       margin-bottom: 20px;
-    }
-
-    .defaultPill {
-      color: white;
-
-      .v-icon {
-        color: white;
-        margin-right: 5px;
-        font-size: 18px;
-        vertical-align: text-bottom;
-      }
     }
 
     .conditionType,

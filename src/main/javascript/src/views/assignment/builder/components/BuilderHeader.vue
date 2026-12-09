@@ -7,19 +7,16 @@
         Treatment
       </h4>
 
-      <v-chip
+      <ConditionChip
+        :name="conditionName"
         :color="conditionColor"
-        variant="flat"
-        density="compact"
-        label
-      >
-          {{ conditionName }}
-      </v-chip>
+      />
     </div>
   </div>
 </template>
 
 <script setup>
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 defineOptions({
   name: "BuilderHeader"
 });

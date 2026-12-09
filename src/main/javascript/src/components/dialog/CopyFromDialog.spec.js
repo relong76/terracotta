@@ -43,7 +43,7 @@ describe("CopyFromDialog", () => {
       }
     });
 
-    expect(wrapper.find(".v-chip--only-one").exists()).toBe(false);
+    expect(wrapper.find(".only-one-version-chip").exists()).toBe(false);
   });
 
   it("shows an Only One Version chip and auto-selects it for a single-version assignment", async () => {

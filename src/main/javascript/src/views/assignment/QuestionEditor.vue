@@ -96,6 +96,7 @@ import {
 
 import { useRoute } from "vue-router";
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import {
   createStatusAlert,
@@ -233,15 +234,9 @@ const saveQuestions = async questionList => {
 };
 
 const handleDeleteQuestion = async question => {
-  const result = await Swal.fire({
-    icon: "question",
-    text: "Are you sure you want to delete the question?",
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel"
-  });
+  const confirmed = await confirmDelete("Are you sure you want to delete the question?");
 
-  if (!result.isConfirmed) {
+  if (!confirmed) {
     return;
   }
 
