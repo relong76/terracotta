@@ -20,16 +20,12 @@
         activator-type="icon"
         activator-class="icon-treatment-incomplete"
       />
-      <v-chip
+      <ConditionChip
         v-if="!isSingleVersionRow"
+        :name="conditionName"
         :color="conditionColorMapping[conditionName]"
-        variant="flat"
-        density="compact"
         class="treatment-condition-chip"
-        label
-      >
-        {{ conditionName }}
-      </v-chip>
+      />
       <span
         v-else
         class="treatment-condition-name"
@@ -96,6 +92,7 @@
 import { computed } from "vue";
 import { message as messageStatus } from "@/helpers/messaging/status.js";
 import ToolTip from "@/components/ToolTip.vue";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 const props = defineProps({
   row: {

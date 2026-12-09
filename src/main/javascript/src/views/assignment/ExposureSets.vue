@@ -49,12 +49,10 @@
       >
         {{ group }} will receive
 
-        <v-chip
-          :color="conditionColorMapping[groupNameConditionMapping[group]]"
+        <ConditionChip
+          :name="groupNameConditionMapping[group]"
           class="ma-2"
-        >
-          {{ groupNameConditionMapping[group] }}
-        </v-chip>
+        />
       </p>
     </v-card>
 
@@ -90,8 +88,8 @@ import {
 } from "vue-router";
 
 import { exposures as exposuresModule } from "@/store/exposures.module";
-import { condition as conditionModule } from "@/store/condition.module";
 import { naturalCompare } from "@/helpers/sort";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 defineOptions({
   name: "AssignmentExposureSets"
@@ -108,16 +106,11 @@ const route = useRoute();
 const router = useRouter();
 
 const exposuresStore = exposuresModule();
-const conditionStore = conditionModule();
 
 const selectedExposure = ref(null);
 
 const exposures = computed(() => {
   return exposuresStore.exposures || [];
-});
-
-const conditionColorMapping = computed(() => {
-  return conditionStore.conditionColorMapping || {};
 });
 
 const exposureType = computed(() => {

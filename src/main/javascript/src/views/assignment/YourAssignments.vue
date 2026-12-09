@@ -129,7 +129,7 @@ import {
   useRouter
 } from "vue-router";
 
-import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import { assignment as assignmentModule } from "@/store/assignment.module";
 import { experiment as experimentModule } from "@/store/experiment.module";
@@ -273,15 +273,11 @@ const handleDeleteAssignment = async (
   exposureIdValue,
   assignmentItem
 ) => {
-  const result = await Swal.fire({
-    icon: "question",
-    text: `Are you sure you want to delete the assignment "${assignmentItem.title}"?`,
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel"
-  });
+  const confirmed = await confirmDelete(
+    `Are you sure you want to delete the assignment "${assignmentItem.title}"?`
+  );
 
-  if (!result.isConfirmed) {
+  if (!confirmed) {
     return null;
   }
 

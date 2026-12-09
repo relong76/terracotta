@@ -122,6 +122,7 @@ import {
 } from "vue-router";
 
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import ConditionDeleteAlert from "@/components/ConditionDeleteAlert.vue";
 
@@ -391,12 +392,12 @@ async function handleDeleteCondition(condition) {
     return;
   }
 
-  const result =
+  const confirmed =
     await displayDeleteConditionDialog(
       condition.name
     );
 
-  if (!result.isConfirmed) {
+  if (!confirmed) {
     return;
   }
 
@@ -413,13 +414,8 @@ async function handleDeleteCondition(condition) {
 async function displayDeleteConditionDialog(
   conditionName
 ) {
-  return Swal.fire({
-    icon: "question",
+  return confirmDelete({
     html: "<div id='alert-delete-condition'></div>",
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel",
-    cancelButtonColor: "#515961",
     didOpen: () => {
       const app = createApp(
         ConditionDeleteAlert,

@@ -15,21 +15,13 @@
             <span class="copy-target-treatment">
               <b>{{ assignmentName }} - Treatment</b>{{ " " }}
 
-              <v-chip
+              <ConditionChip
                 v-if="!targetSingleVersion"
+                :name="targetConditionName"
                 :color="targetConditionColor"
-                variant="flat"
-                label
-              >
-                {{ targetConditionName }}
-              </v-chip>
+              />
 
-              <v-chip
-                v-else
-                label
-                color="lightgrey"
-                class="v-chip--only-one"
-              >Only One Version</v-chip></span>.
+              <OnlyOneVersionChip v-else /></span>.
           </p>
         </div>
       </template>
@@ -58,23 +50,13 @@
                 <div class="treatment-radio-option-label">
                   Treatment
 
-                  <v-chip
+                  <ConditionChip
                     v-if="!singleVersion"
+                    :name="treatment.conditionName"
                     :color="treatment.conditionColor"
-                    variant="flat"
-                    label
-                  >
-                    {{ treatment.conditionName }}
-                  </v-chip>
+                  />
 
-                  <v-chip
-                    v-else
-                    label
-                    color="lightgrey"
-                    class="v-chip--only-one"
-                  >
-                    Only One Version
-                  </v-chip>
+                  <OnlyOneVersionChip v-else />
 
                   <span
                     v-if="treatment.disabled"
@@ -107,6 +89,8 @@ import {
   ref,
   watch
 } from "vue";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
+import OnlyOneVersionChip from "@/components/chip/OnlyOneVersionChip.vue";
 
 defineOptions({
   name: "CopyFromDialog"

@@ -15,15 +15,11 @@
       >
         {{ group }} will receive
 
-        <v-chip
+        <ConditionChip
+          :name="groupConditionMap[group]"
           :color="conditionColorMapping[groupConditionMap[group]]"
-          variant="flat"
-          density="compact"
           class="ma-2"
-          label
-        >
-          {{ groupConditionMap[group] }}
-        </v-chip>
+        />
       </div>
 
       <a
@@ -45,6 +41,7 @@
 import { ref, computed } from "vue";
 
 import { naturalCompare } from "@/helpers/sort";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 const props = defineProps({
   exposure: {

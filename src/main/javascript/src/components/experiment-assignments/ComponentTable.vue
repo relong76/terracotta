@@ -49,15 +49,10 @@
             aria-label="This component has the same content for all students."
           >
             <template #activator="{ props: tooltipProps }">
-              <v-chip
+              <OnlyOneVersionChip
                 v-bind="tooltipProps"
-                color="#616161"
-                variant="tonal"
-                density="compact"
-                class="only-one-version-chip ml-2"
-              >
-                Only One Version
-              </v-chip>
+                class="ml-2"
+              />
             </template>
             <div class="tool-tip-content-body">
               This component has the same content for all students.
@@ -98,16 +93,12 @@
                       <div class="icon-circle" :class="placeholderIconCircleClass(row, item.treatment)">
                         <v-icon>{{ placeholderIcon(row, item.treatment) }}</v-icon>
                       </div>
-                      <v-chip
+                      <ConditionChip
                         v-if="!isSingleVersionRow(row)"
+                        :name="conditionDisplayName(row, item.condition)"
                         :color="conditionColorMapping[item.condition.name]"
-                        variant="flat"
-                        density="compact"
                         class="treatment-add-condition-chip mr-2"
-                        label
-                      >
-                        {{ conditionDisplayName(row, item.condition) }}
-                      </v-chip>
+                      />
                       <span
                         v-else
                         class="treatment-add-condition-name mr-2"
@@ -322,6 +313,8 @@ import { deleteAttributesFromElement } from "@/helpers/ui-utils.js";
 import ToolTip from "@/components/ToolTip.vue";
 import TreatmentRow from "./TreatmentRow.vue";
 import ComponentActionsMenu from "./ComponentActionsMenu.vue";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
+import OnlyOneVersionChip from "@/components/chip/OnlyOneVersionChip.vue";
 
 const props = defineProps({
   rows: {
@@ -1095,10 +1088,6 @@ onBeforeUnmount(() => {
 // and this chip sits earlier in the row (inside the NAME column), so sharing that
 // class made querySelector grab this one instead of the real status pill, throwing
 // the "Needs attention" pill/actions-menu positioning off by hundreds of pixels.
-.only-one-version-chip {
-  text-transform: none;
-}
-
 .status-pill {
   text-transform: none;
 
