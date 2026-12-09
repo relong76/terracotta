@@ -1,10 +1,9 @@
 <template>
   <v-chip
-    color="lightgrey"
-    variant="flat"
+    color="#616161"
+    variant="tonal"
     density="compact"
     class="only-one-version-chip"
-    label
   >Only One Version</v-chip>
 </template>
 
