@@ -141,7 +141,10 @@ describe("ParticipationSummary", () => {
       const wrapper = mountView({
         participationType: "MANUAL",
         distributionType,
-        conditions: [{ conditionId: 1, name: "Control", distributionPct: 50 }]
+        conditions: [
+          { conditionId: 1, name: "Control", distributionPct: 50 },
+          { conditionId: 2, name: "Treatment", distributionPct: 50 }
+        ]
       });
 
       const distributionTrigger = wrapper
@@ -162,6 +165,44 @@ describe("ParticipationSummary", () => {
       expect(wrapper.text()).not.toContain("Distribution");
     }
   );
+
+  it("leaves out the Distribution panel for an All conditions experiment, which skips that step", () => {
+    const wrapper = mountView({
+      participationType: "MANUAL",
+      exposureType: "WITHIN",
+      distributionType: "EVEN",
+      conditions: [
+        { conditionId: 1, name: "Control", distributionPct: 50 },
+        { conditionId: 2, name: "Treatment", distributionPct: 50 }
+      ]
+    });
+
+    expect(wrapper.text()).not.toContain("Distribution");
+  });
+
+  it("leaves out the Distribution panel for a single condition experiment, which skips that step", () => {
+    const wrapper = mountView({
+      participationType: "MANUAL",
+      distributionType: "EVEN",
+      conditions: [{ conditionId: 1, name: "Control", distributionPct: 100 }]
+    });
+
+    expect(wrapper.text()).not.toContain("Distribution");
+  });
+
+  it("shows the Distribution panel for a Some conditions experiment", () => {
+    const wrapper = mountView({
+      participationType: "MANUAL",
+      exposureType: "BETWEEN",
+      distributionType: "EVEN",
+      conditions: [
+        { conditionId: 1, name: "Control", distributionPct: 50 },
+        { conditionId: 2, name: "Treatment", distributionPct: 50 }
+      ]
+    });
+
+    expect(wrapper.text()).toContain("Distribution");
+  });
 
   it("shows the consent-specific panels only for CONSENT participation", () => {
     const consentWrapper = mountView({ participationType: "CONSENT" });

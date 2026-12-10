@@ -30,7 +30,7 @@
       </v-expansion-panels>
 
       <v-expansion-panels
-        v-if="distributionType"
+        v-if="showDistribution"
         class="mx-auto my-0"
       >
         <v-expansion-panel
@@ -165,6 +165,7 @@ import {
 } from "vue-router";
 
 import { deleteAttributesFromElement } from "@/helpers/ui-utils.js";
+import { skipsDistribution } from "@/helpers/distribution.js";
 
 import DefaultPill from "@/components/chip/DefaultPill.vue";
 import Spinner from "@/components/Spinner.vue";
@@ -233,6 +234,12 @@ const distributionType = computed(() => {
     default:
       return "";
   }
+});
+
+// single condition and "All conditions" experiments skip the Distribution step, so they have no
+// distribution to summarize
+const showDistribution = computed(() => {
+  return !!distributionType.value && !skipsDistribution(props.experiment);
 });
 
 // each condition's share of students, for a custom distribution only
