@@ -113,13 +113,12 @@
                     :key="assignment.assignmentId"
                   >
                     <td>
-                      <a
+                      <ActionLink
                         class="link-view-assignment"
-                        tabindex="0"
                         @click="handleViewAssignment(exposure.exposureId, assignment.assignmentId)"
                       >
                         {{ assignment.title }}
-                      </a>
+                      </ActionLink>
                     </td>
 
                     <td>
@@ -281,6 +280,7 @@ import {
   onMounted,
   ref
 } from "vue";
+import ActionLink from "@/components/ActionLink.vue";
 
 import {
   useRouter

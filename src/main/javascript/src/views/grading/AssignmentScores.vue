@@ -36,18 +36,18 @@
         variant="outlined"
       >
         {{ fileRequestAlert.text }}
-        <a
+        <ActionLink
           v-if="fileRequestAlert.showDownloadLink"
           @click="handleAlertFileRequest()"
         >
           <b><i>Click here to download</i></b>.
-        </a>
-        <a
+        </ActionLink>
+        <ActionLink
           v-if="fileRequestAlert.showRecreateLink"
           @click="handleFileRequest()"
         >
           <b><i>Click here to download a new archive</i></b>.
-        </a>
+        </ActionLink>
       </v-alert>
     </div>
     <div
@@ -178,6 +178,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import ActionLink from "@/components/ActionLink.vue";
 
 import PageLoading from "@/components/PageLoading.vue";
 

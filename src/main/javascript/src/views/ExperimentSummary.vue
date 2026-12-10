@@ -71,19 +71,19 @@
           >
             {{ dataExportRequestAlert.text }}
 
-            <a
+            <ActionLink
               v-if="dataExportRequestAlert.showDownloadLink"
               @click="handleAlertDataExportDownloadRequest"
             >
               <b><i>Click here to download</i></b>.
-            </a>
+            </ActionLink>
 
-            <a
+            <ActionLink
               v-if="dataExportRequestAlert.showRecreateLink"
               @click="handleDataExportRequest"
             >
               <b><i>Click here to download a new data export</i></b>.
-            </a>
+            </ActionLink>
           </v-alert>
         </div>
       </v-row>
@@ -188,11 +188,11 @@
                       >
                         Because you have
                         <strong>{{ conditionCount }}</strong>
-                        (<a @click="handleEdit('ExperimentDesignConditions', item.tab)" tabindex="0">edit</a>)
+                        (<ActionLink @click="handleEdit('ExperimentDesignConditions', item.tab)">edit</ActionLink>)
                         and would like your students to be
                         <strong>{{ exposureText[experiment.exposureType] }}</strong>
                         ({{ exposureType[experiment.exposureType] }})
-                        (<a @click="handleEdit('ExperimentDesignConditions', item.tab)" tabindex="0">edit</a>),
+                        (<ActionLink @click="handleEdit('ExperimentDesignType', item.tab)">edit</ActionLink>),
                         we set you up with
                         <strong>{{ exposures.length }} exposure sets</strong>.
 
@@ -419,6 +419,7 @@ import {
   onMounted,
   onBeforeUnmount,
 } from "vue";
+import ActionLink from "@/components/ActionLink.vue";
 
 import {
   useRouter,

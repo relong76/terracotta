@@ -91,20 +91,20 @@
             variant="outlined"
           >
             {{ dataExportRequestAlert.text }}
-            <a
+            <ActionLink
               v-if="dataExportRequestAlert.showDownloadLink"
               @click="handleAlertDataExportDownloadRequest(dataExportRequestAlert.experimentId)"
               aria-label="download export file for experiment"
             >
               <b><i>Click here to download</i></b>.
-            </a>
-            <a
+            </ActionLink>
+            <ActionLink
               v-if="dataExportRequestAlert.showRecreateLink"
               @click="handleDataExportRequest(dataExportRequestAlert.experimentId)"
               aria-label="request new data export for experiment"
             >
               <b><i>Click here to download a new data export</i></b>.
-            </a>
+            </ActionLink>
           </v-alert>
         </div>
       </v-row>
@@ -271,6 +271,7 @@ import {
   onBeforeUnmount,
   nextTick
 } from "vue";
+import ActionLink from "@/components/ActionLink.vue";
 
 import { useRouter, onBeforeRouteLeave } from "vue-router";
 import dayjs from "@/plugins/dayjs";

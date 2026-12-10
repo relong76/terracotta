@@ -596,7 +596,7 @@ describe("ExperimentSummary", () => {
     );
   });
 
-  it("navigates to the design editor from both 'edit' links in the exposure set explanation", async () => {
+  it("edits the conditions, then the experiment type, from the two 'edit' links in the exposure set explanation", async () => {
     const wrapper = mountSummary();
 
     await vi.waitFor(() => {
@@ -607,11 +607,32 @@ describe("ExperimentSummary", () => {
     expect(editLinks.length).toBe(2);
 
     await editLinks[0].trigger("click");
-    expect(push).toHaveBeenCalledWith({ name: "ExperimentDesignConditions" });
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledWith({ name: "ExperimentDesignConditions" });
+    });
 
     push.mockClear();
     await editLinks[1].trigger("click");
-    expect(push).toHaveBeenCalledWith({ name: "ExperimentDesignConditions" });
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledWith({ name: "ExperimentDesignType" });
+    });
+  });
+
+  it("opens an 'edit' link from the keyboard", async () => {
+    const wrapper = mountSummary();
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("exposure sets");
+    });
+
+    const editLink = wrapper.findAll("a").find(a => a.text().trim() === "edit");
+    expect(editLink.attributes("tabindex")).toBe("0");
+    expect(editLink.attributes("role")).toBe("button");
+
+    await editLink.trigger("keydown", { key: "Enter" });
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledWith({ name: "ExperimentDesignConditions" });
+    });
   });
 
   it("shows a ready data-export alert and falls back to the generic message once downloaded via the alert link", async () => {

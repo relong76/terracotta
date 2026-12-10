@@ -80,12 +80,11 @@
             <v-col
               class="col-score-toggle"
             >
-              <a
+              <ActionLink
                 @click="changeScoreType()"
-                tabindex="0"
               >
                 {{ scoreLink }}
-              </a>
+              </ActionLink>
             </v-col>
           </v-row>
           <v-row>
@@ -457,6 +456,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import ActionLink from "@/components/ActionLink.vue";
 
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { participants as participantsModule } from "@/store/participants.module";
