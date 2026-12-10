@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
@@ -45,6 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import edu.iu.terracotta.connectors.generic.dao.model.lti.ags.LineItem;
 import edu.iu.terracotta.base.BaseTest;
 import edu.iu.terracotta.connectors.generic.dao.model.lms.LmsSubmission;
+import edu.iu.terracotta.connectors.generic.dao.model.lti.ags.Score;
 import edu.iu.terracotta.connectors.generic.exceptions.ApiException;
 import edu.iu.terracotta.connectors.generic.exceptions.ConnectionException;
 import edu.iu.terracotta.connectors.generic.exceptions.TerracottaConnectorException;
@@ -55,6 +57,7 @@ import edu.iu.terracotta.dao.entity.Group;
 import edu.iu.terracotta.dao.entity.Participant;
 import edu.iu.terracotta.dao.entity.Question;
 import edu.iu.terracotta.dao.entity.QuestionSubmission;
+import edu.iu.terracotta.dao.entity.QuestionSubmissionComment;
 import edu.iu.terracotta.dao.entity.Submission;
 import edu.iu.terracotta.dao.entity.SubmissionComment;
 import edu.iu.terracotta.dao.exceptions.ParticipantNotMatchingException;
@@ -106,6 +109,7 @@ public class SubmissionServiceImplTest extends BaseTest {
             exposureGroupConditionRepository,
             participantRepository,
             questionSubmissionRepository,
+            questionSubmissionCommentRepository,
             submissionCommentRepository,
             submissionRepository,
             treatmentRepository,
@@ -888,6 +892,196 @@ public class SubmissionServiceImplTest extends BaseTest {
         assertThrows(ConnectionException.class, () -> submissionService.sendSubmissionGradeToLmsWithLti(submission, false));
 
         verify(assignmentRepository, never()).forgetLmsLineItem(anyLong(), any());
+    }
+
+    // the grader's comments go to the student with the score
+
+    private QuestionSubmissionComment commentOn(QuestionSubmission commentedQuestionSubmission, String text) {
+        QuestionSubmissionComment comment = mock(QuestionSubmissionComment.class);
+        when(comment.getQuestionSubmission()).thenReturn(commentedQuestionSubmission);
+        when(comment.getComment()).thenReturn(text);
+
+        return comment;
+    }
+
+    private static String sha256(String value) throws java.security.NoSuchAlgorithmException {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private Score postedScore() throws ConnectionException, TerracottaConnectorException {
+        ArgumentCaptor<Score> score = ArgumentCaptor.forClass(Score.class);
+        verify(advantageAgsService).postScore(any(), any(), any(), any(), score.capture());
+
+        return score.getValue();
+    }
+
+    @Test
+    public void testGradeCommentNumbersQuestionsAsTheStudentSawThem() {
+        Question first = mock(Question.class);
+        Question pageBreak = mock(Question.class);
+        Question second = mock(Question.class);
+        when(first.getQuestionId()).thenReturn(1L);
+        when(first.getQuestionOrder()).thenReturn(0);
+        when(first.getQuestionType()).thenReturn(QuestionTypes.ESSAY);
+        when(pageBreak.getQuestionId()).thenReturn(2L);
+        when(pageBreak.getQuestionOrder()).thenReturn(1);
+        when(pageBreak.getQuestionType()).thenReturn(QuestionTypes.PAGE_BREAK);
+        when(second.getQuestionId()).thenReturn(3L);
+        when(second.getQuestionOrder()).thenReturn(2);
+        when(second.getQuestionType()).thenReturn(QuestionTypes.FILE);
+        when(assessment.getQuestions()).thenReturn(List.of(second, pageBreak, first));
+
+        QuestionSubmission firstAnswer = mock(QuestionSubmission.class);
+        QuestionSubmission secondAnswer = mock(QuestionSubmission.class);
+        when(firstAnswer.getQuestionSubmissionId()).thenReturn(10L);
+        when(firstAnswer.getQuestion()).thenReturn(first);
+        when(secondAnswer.getQuestionSubmissionId()).thenReturn(11L);
+        when(secondAnswer.getQuestion()).thenReturn(second);
+        when(submission.getQuestionSubmissions()).thenReturn(List.of(secondAnswer, firstAnswer));
+        List<QuestionSubmissionComment> comments = List.of(
+            commentOn(secondAnswer, "Good analysis."),
+            commentOn(firstAnswer, "  Cite your sources.  "),
+            commentOn(firstAnswer, " ")
+        );
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(comments);
+
+        assertEquals("Question 1: Cite your sources.\n\nQuestion 2: Good analysis.", submissionService.gradeComment(submission));
+    }
+
+    // Canvas files every comment under the student's latest Canvas attempt, so the comment says which one was graded
+    @Test
+    public void testGradeCommentNamesTheAttemptAsNumberedInTerracotta() {
+        Submission firstAttempt = mock(Submission.class);
+        Submission laterAttempt = mock(Submission.class);
+        when(firstAttempt.getSubmissionId()).thenReturn(500L);
+        when(laterAttempt.getSubmissionId()).thenReturn(502L);
+        when(submission.getSubmissionId()).thenReturn(501L);
+        when(submission.getParticipant()).thenReturn(participant);
+        when(submission.getAssessment()).thenReturn(assessment);
+        when(participant.getParticipantId()).thenReturn(7L);
+        when(assessment.getAssessmentId()).thenReturn(8L);
+        when(submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(7L, 8L))
+            .thenReturn(List.of(firstAttempt, submission, laterAttempt));
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+
+        assertEquals("Attempt 2, Question 1: Nice work", submissionService.gradeComment(submission));
+    }
+
+    @Test
+    public void testHasUnsentLmsCommentForAChangedComment() throws Exception {
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: An older comment"));
+
+        assertTrue(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
+    public void testHasNoUnsentLmsCommentOnceItWasSent() throws Exception {
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Nice work"));
+
+        assertFalse(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
+    public void testHasNoUnsentLmsCommentWithoutComments() {
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(Collections.emptyList());
+
+        assertFalse(submissionService.hasUnsentLmsComment(submission));
+    }
+
+    @Test
+    public void testGradeCommentIsNullWithoutComments() {
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(Collections.emptyList());
+
+        assertNull(submissionService.gradeComment(submission));
+    }
+
+    @Test
+    public void testSendsANewCommentWithTheScoreAndRemembersIt() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), isNull(), eq(sha256("Question 1: Nice work")))).thenReturn(1);
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertEquals("Question 1: Nice work", postedScore().getComment());
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), null, sha256("Question 1: Nice work"));
+        // a save of the whole submission would fail when it's edited while the grade is sending
+        verify(submissionRepository, never()).save(submission);
+        verify(submission, never()).setLmsCommentHash(any());
+    }
+
+    // two sends of the same submission at once: the other one already changed the hash, and sent the comment
+    @Test
+    public void testDoesNotSendACommentAnotherSendAlreadySentToCanvas() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), any(), any())).thenReturn(0);
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertNull(postedScore().getComment());
+    }
+
+    @Test
+    public void testPutsTheCommentHashBackWhenPostingFails() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Good start"));
+        when(submissionRepository.replaceLmsCommentHash(anyLong(), any(), any())).thenReturn(1);
+        doThrow(new ConnectionException("Can't post scores")).when(advantageAgsService).postScore(any(), any(), any(), any(), any());
+
+        assertThrows(ConnectionException.class, () -> submissionService.sendSubmissionGradeToLmsWithLti(submission, false));
+
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), sha256("Question 1: Good start"), sha256("Question 1: Nice work"));
+        verify(submissionRepository).replaceLmsCommentHash(submission.getSubmissionId(), sha256("Question 1: Nice work"), sha256("Question 1: Good start"));
+    }
+
+    // Canvas adds each comment it receives as a new submission comment
+    @Test
+    public void testDoesNotResendAnUnchangedCommentToCanvas() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Nice work"));
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertNull(postedScore().getComment());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
+    }
+
+    // an LMS like Brightspace replaces the grade's feedback with each score, so it always gets the current comment
+    @Test
+    public void testAlwaysSendsTheCommentToAnLmsThatReplacesIt() throws Exception {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        when(advantageAgsService.replacesScoreComment(platformDeployment)).thenReturn(true);
+        QuestionSubmissionComment comment = commentOn(questionSubmission, "Nice work");
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(List.of(comment));
+        when(submission.getLmsCommentHash()).thenReturn(sha256("Question 1: Nice work"));
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertEquals("Question 1: Nice work", postedScore().getComment());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
+    }
+
+    @Test
+    public void testSendsNoCommentWhenThereIsNone() throws ConnectionException, DataServiceException, ApiException, IOException, TerracottaConnectorException {
+        when(assignment.getResourceLinkId()).thenReturn(RESOURCE_LINK_ID);
+        when(questionSubmissionCommentRepository.findByQuestionSubmission_QuestionSubmissionIdIn(any())).thenReturn(Collections.emptyList());
+
+        submissionService.sendSubmissionGradeToLmsWithLti(submission, false);
+
+        assertNull(postedScore().getComment());
+        verify(submissionRepository, never()).replaceLmsCommentHash(anyLong(), any(), any());
     }
 
     // createNewSubmission: createIntegrationLaunchUrl swallows NoSubmissionsException

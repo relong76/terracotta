@@ -357,44 +357,96 @@
               <template
                 v-else-if="question.questionType === 'FILE'"
               >
-                <v-card
-                  class="w-100 h-100"
-                >
-                  <v-card-text>
-                    <v-row
-                      class="d-flex flex-column"
-                      align="center"
-                      justify="center"
+                <!-- the same columns as an essay response, so it lines up with the question and comment -->
+                <v-row>
+                  <v-col
+                    cols="1"
+                  >
+                    &nbsp;
+                  </v-col>
+                  <v-col
+                    cols="10"
+                  >
+                    <v-card
+                      class="w-100 h-100"
                     >
-                      <h2>
-                        File submitted:
-                      </h2>
-                      <div
-                        v-for="fileResponse in studentSubmittedFileResponse(question.questionId)"
-                        :key="fileResponse.answerSubmissionId"
-                        class="v-btn uploaded-file-row"
-                      >
-                        {{ fileResponse.fileName }}
-                        <tool-tip
-                          v-if="fileResponse.answerSubmissionId != downloadId"
-                          @clicked="downloadFileResponse(fileResponse)"
-                          activatorType="button"
-                          activatorClass="btn-uploaded-file"
-                          activatorIconClass="btn-uploaded-file-icon"
-                          icon="mdi-file-download-outline"
-                          content="Download file"
-                        />
-                        <span
-                          v-if="fileResponse.answerSubmissionId === downloadId"
+                      <v-card-text>
+                        <v-row
+                          class="d-flex flex-column"
+                          align="center"
+                          justify="center"
                         >
-                          <Spinner />
-                        </span>
-                      </div>
-                    </v-row>
-                  </v-card-text>
-                </v-card>
+                          <h2>
+                            File submitted:
+                          </h2>
+                          <div
+                            v-for="fileResponse in studentSubmittedFileResponse(question.questionId)"
+                            :key="fileResponse.answerSubmissionId"
+                            class="v-btn uploaded-file-row"
+                          >
+                            {{ fileResponse.fileName }}
+                            <tool-tip
+                              v-if="fileResponse.answerSubmissionId != downloadId"
+                              @clicked="downloadFileResponse(fileResponse)"
+                              activatorType="button"
+                              activatorClass="btn-uploaded-file"
+                              activatorIconClass="btn-uploaded-file-icon"
+                              icon="mdi-file-download-outline"
+                              content="Download file"
+                            />
+                            <span
+                              v-if="fileResponse.answerSubmissionId === downloadId"
+                            >
+                              <Spinner />
+                            </span>
+                          </div>
+                        </v-row>
+                      </v-card-text>
+                    </v-card>
+                  </v-col>
+                </v-row>
               </template>
             </div>
+            <!-- the grader's comment: sent to the student with their grade, and shown on their
+                 submission in Terracotta -->
+            <v-row
+              v-if="currentAttempt.comments?.[question.questionId]"
+              class="grader-comment mt-6"
+            >
+              <v-col
+                cols="1"
+              >
+                &nbsp;
+              </v-col>
+              <v-col
+                cols="10"
+              >
+                <!-- the box stays out of the way until a comment is wanted; one already saved shows -->
+                <v-btn
+                  v-if="!currentAttempt.comments[question.questionId].open"
+                  :aria-label="`add a comment for the student on question ${questionPage.questionStartIndex + index + 1}`"
+                  class="add-comment"
+                  color="primary"
+                  prepend-icon="mdi-comment-plus-outline"
+                  variant="text"
+                  @click="currentAttempt.comments[question.questionId].open = true"
+                >
+                  Add comment
+                </v-btn>
+                <v-textarea
+                  v-else
+                  v-model="currentAttempt.comments[question.questionId].text"
+                  :aria-label="`comment for the student on question ${questionPage.questionStartIndex + index + 1}`"
+                  :hint="`The student will see this comment in ${lmsTitle}`"
+                  label="Comment"
+                  rows="2"
+                  :autofocus="!currentAttempt.comments[question.questionId].savedText"
+                  auto-grow
+                  persistent-hint
+                  variant="outlined"
+                />
+              </v-col>
+            </v-row>
           </v-card-title>
         </v-card>
       </div>
@@ -470,6 +522,7 @@ const currentAttempt = computed(() =>
     gradeOverridden: false,
     studentResponse: [],
     questionScoreMap: [],
+    comments: {},
     loaded: false
   }
 );
@@ -484,6 +537,7 @@ const initAttempts = () => {
     gradeOverridden: submission.gradeOverridden || false,
     studentResponse: [],
     questionScoreMap: [],
+    comments: {},
     loaded: false
   }));
 };
@@ -492,6 +546,9 @@ const initAttempts = () => {
 const fetchStudentResponse = payload => submissionsStore.fetchStudentResponse(payload);
 const updateSubmissions = payload => submissionsStore.updateSubmissions(payload);
 const updateQuestionSubmissions = payload => submissionsStore.updateQuestionSubmissions(payload);
+const createQuestionSubmissionComment = payload => submissionsStore.createQuestionSubmissionComment(payload);
+const updateQuestionSubmissionComment = payload => submissionsStore.updateQuestionSubmissionComment(payload);
+const deleteQuestionSubmissionComment = payload => submissionsStore.deleteQuestionSubmissionComment(payload);
 const reportStep = payload => apiStore.reportStep(payload);
 const downloadAnswerFileSubmission = payload => submissionsStore.downloadAnswerFileSubmission(payload);
 const fetchAssessment = payload => assessmentStore.fetchAssessment(payload);
@@ -826,7 +883,7 @@ const currentAttemptOverrideGradeTouched = computed(() => {
 });
 
 const showUnsavedChangeWarning = computed(() => {
-  if (currentAttemptTypeChanged.value) {
+  if (currentAttemptTypeChanged.value || currentAttemptCommentsChanged.value) {
     return true;
   }
 
@@ -874,6 +931,88 @@ const downloadFileResponse = async fileResponse => {
     console.log("downloadFileResponse | catch", error);
   } finally {
     downloadId.value = null;
+  }
+};
+
+// short answer and file questions the student answered get a comment box, holding the comment saved
+// on that response (the first, if there are several). Read from the given attempt, which may no longer
+// be the selected one when its responses arrive
+const loadComments = (attempt = currentAttempt.value) => {
+  const comments = {};
+
+  for (const question of gradableQuestions.value) {
+    if (!["ESSAY", "FILE"].includes(question.questionType)) {
+      continue;
+    }
+
+    const response = studentResponseForQuestionId(question.questionId, attempt);
+
+    if (!response.questionSubmissionId) {
+      continue;
+    }
+
+    const saved = response.questionSubmissionCommentDtoList?.[0];
+
+    comments[question.questionId] = {
+      questionSubmissionId: response.questionSubmissionId,
+      commentId: saved?.questionSubmissionCommentId || null,
+      text: saved?.comment || "",
+      savedText: saved?.comment || "",
+      open: Boolean(saved?.comment)
+    };
+  }
+
+  return comments;
+};
+
+const commentChanged = comment => (comment.text || "").trim() !== (comment.savedText || "").trim();
+
+const currentAttemptCommentsChanged = computed(() => {
+  return Object.values(currentAttempt.value?.comments || {}).some(commentChanged);
+});
+
+const succeeded = result => result?.status >= 200 && result?.status < 300;
+
+// creates, changes or removes each comment that was edited; one that fails to save stays unsaved,
+// so the unsaved changes warning keeps showing
+const saveComments = async attempt => {
+  for (const comment of Object.values(attempt.comments || {})) {
+    if (!commentChanged(comment)) {
+      continue;
+    }
+
+    const text = (comment.text || "").trim();
+    const ids = [
+      experimentId.value,
+      conditionId.value,
+      treatmentId.value,
+      assessmentId.value,
+      attempt.submissionId,
+      comment.questionSubmissionId
+    ];
+
+    if (!text) {
+      if (comment.commentId && !succeeded(await deleteQuestionSubmissionComment([...ids, comment.commentId]))) {
+        continue;
+      }
+
+      comment.commentId = null;
+    } else if (comment.commentId) {
+      if (!succeeded(await updateQuestionSubmissionComment([...ids, comment.commentId, text]))) {
+        continue;
+      }
+    } else {
+      const result = await createQuestionSubmissionComment([...ids, text]);
+
+      if (!succeeded(result)) {
+        continue;
+      }
+
+      comment.commentId = result.data?.questionSubmissionCommentId || null;
+    }
+
+    comment.text = text;
+    comment.savedText = text;
   }
 };
 
@@ -937,6 +1076,8 @@ const loadSubmissionResponses = async submissionId => {
   attempt.questionScoreMap =
     questionScoreMap;
 
+  attempt.comments = loadComments(attempt);
+
   updateCalculatedGrade(attempt);
 
   attempt.loaded = true;
@@ -969,7 +1110,8 @@ const saveExit = async () => {
   // reported (each report regrades the attempt and sends the student's grade to the LMS)
   const changedSubmissionIds = new Set(
     attempts.value
-      .filter(attempt => attempt.typeChanged || attempt.calculatedGrade.touched || attempt.overrideGrade.touched)
+      .filter(attempt => attempt.typeChanged || attempt.calculatedGrade.touched || attempt.overrideGrade.touched ||
+        Object.values(attempt.comments || {}).some(commentChanged))
       .map(attempt => attempt.submissionId)
   );
 
@@ -1017,6 +1159,9 @@ const saveExit = async () => {
         attempt.submissionId,
         questionSubmissions
       ]);
+
+      // before the grade is reported: sending it to the LMS sends these comments with it
+      await saveComments(attempt);
 
       if (!changedSubmissionIds.has(attempt.submissionId)) {
         continue;
@@ -1073,7 +1218,17 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+// the card title it sits in keeps text on one line, which would cut the hint off
+.grader-comment {
+  white-space: normal;
+  font-weight: 400;
+}
+
 .essay-response {
+  // the editor's own bottom margin (mb-6) put more space under an essay than under a submitted
+  // file; the comment row's margin sets the gap for both
+  margin-bottom: 0 !important;
+
   // the size students wrote it at
   :deep(.ProseMirror) {
     font-size: 16px;

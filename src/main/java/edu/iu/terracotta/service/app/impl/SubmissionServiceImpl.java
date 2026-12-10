@@ -27,6 +27,7 @@ import edu.iu.terracotta.dao.entity.Experiment;
 import edu.iu.terracotta.dao.entity.ExposureGroupCondition;
 import edu.iu.terracotta.dao.entity.Group;
 import edu.iu.terracotta.dao.entity.Participant;
+import edu.iu.terracotta.dao.entity.Question;
 import edu.iu.terracotta.dao.entity.QuestionMc;
 import edu.iu.terracotta.dao.entity.QuestionSubmission;
 import edu.iu.terracotta.dao.entity.RegradeDetails;
@@ -47,6 +48,7 @@ import edu.iu.terracotta.dao.repository.AssessmentRepository;
 import edu.iu.terracotta.dao.repository.AssignmentRepository;
 import edu.iu.terracotta.dao.repository.ExposureGroupConditionRepository;
 import edu.iu.terracotta.dao.repository.ParticipantRepository;
+import edu.iu.terracotta.dao.repository.QuestionSubmissionCommentRepository;
 import edu.iu.terracotta.dao.repository.QuestionSubmissionRepository;
 import edu.iu.terracotta.dao.repository.SubmissionCommentRepository;
 import edu.iu.terracotta.dao.repository.SubmissionRepository;
@@ -83,6 +85,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
@@ -90,8 +95,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -115,6 +122,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final ExposureGroupConditionRepository exposureGroupConditionRepository;
     private final ParticipantRepository participantRepository;
     private final QuestionSubmissionRepository questionSubmissionRepository;
+    private final QuestionSubmissionCommentRepository questionSubmissionCommentRepository;
     private final SubmissionCommentRepository submissionCommentRepository;
     private final SubmissionRepository submissionRepository;
     private final TreatmentRepository treatmentRepository;
@@ -587,14 +595,123 @@ public class SubmissionServiceImpl implements SubmissionService {
         String strDate = dt.format(date);
         score.setTimestamp(strDate);
 
+        String comment = gradeComment(submission);
+        String commentHash = comment != null ? sha256(comment) : null;
+        // an LMS that replaces a grade's comment with each score always gets the current comment; one
+        // that adds every comment it receives as a new one only gets a comment that changed since it
+        // was last sent
+        boolean lmsReplacesComment = advantageAgsService.replacesScoreComment(experiment.getPlatformDeployment());
+        String sentCommentHash = submission.getLmsCommentHash();
+        boolean commentChanged = commentHash != null && !commentHash.equals(sentCommentHash);
+        // claimed before posting, so that of two sends of this submission at once only one sends a
+        // changed comment to an LMS that adds each comment it receives. The loaded submission is
+        // left as it was, so committing doesn't save the whole submission over a concurrent edit
+        boolean claimedComment = commentChanged
+            && submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), sentCommentHash, commentHash) == 1;
+
+        if (comment != null && (lmsReplacesComment || claimedComment)) {
+            score.setComment(comment);
+        }
+
         apiClient.addLmsExtensions(score, submission, studentSubmission);
 
         try {
             advantageAgsService.postScore(ltiTokenScore, ltiTokenResults, experiment.getLtiContextEntity(), lineitemId, score);
         } catch (ConnectionException | TerracottaConnectorException e) {
             forgetLineItemId(assignment);
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
 
             throw e;
+        } catch (RuntimeException e) {
+            releaseLmsComment(claimedComment, submission, commentHash, sentCommentHash);
+
+            throw e;
+        }
+    }
+
+    // a claimed comment that wasn't sent: puts the hash back, so the next send sends it
+    private void releaseLmsComment(boolean claimedComment, Submission submission, String commentHash, String sentCommentHash) {
+        if (claimedComment) {
+            submissionRepository.replaceLmsCommentHash(submission.getSubmissionId(), commentHash, sentCommentHash);
+        }
+    }
+
+    @Override
+    public boolean hasUnsentLmsComment(Submission submission) {
+        String comment = gradeComment(submission);
+
+        return comment != null && !sha256(comment).equals(submission.getLmsCommentHash());
+    }
+
+    /**
+     * The graders' comments on this attempt, as the plain text sent with its score: one paragraph per
+     * question that has a comment, numbered as the student saw the questions. Null when there are none.
+     *
+     * Each paragraph names the attempt, numbered as in Terracotta (oldest first): Canvas files every
+     * comment under the student's latest Canvas attempt, whichever attempt was graded.
+     */
+    String gradeComment(Submission submission) {
+        List<QuestionSubmission> questionSubmissions = CollectionUtils.emptyIfNull(submission.getQuestionSubmissions()).stream().toList();
+
+        if (questionSubmissions.isEmpty()) {
+            return null;
+        }
+
+        Map<Long, List<String>> commentsByQuestionSubmissionId = questionSubmissionCommentRepository
+            .findByQuestionSubmission_QuestionSubmissionIdIn(questionSubmissions.stream().map(QuestionSubmission::getQuestionSubmissionId).toList())
+            .stream()
+            .filter(questionSubmissionComment -> StringUtils.isNotBlank(questionSubmissionComment.getComment()))
+            .collect(Collectors.groupingBy(
+                questionSubmissionComment -> questionSubmissionComment.getQuestionSubmission().getQuestionSubmissionId(),
+                Collectors.mapping(questionSubmissionComment -> questionSubmissionComment.getComment().strip(), Collectors.toList())
+            ));
+
+        if (commentsByQuestionSubmissionId.isEmpty()) {
+            return null;
+        }
+
+        // the student's numbering: questions in order, page breaks not counted
+        List<Long> questionIds = CollectionUtils.emptyIfNull(submission.getAssessment().getQuestions()).stream()
+            .filter(question -> question.getQuestionType() != QuestionTypes.PAGE_BREAK)
+            .sorted(Comparator.comparing(Question::getQuestionOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+            .map(Question::getQuestionId)
+            .toList();
+
+        String attempt = attemptPrefix(submission);
+
+        return questionSubmissions.stream()
+            .filter(questionSubmission -> commentsByQuestionSubmissionId.containsKey(questionSubmission.getQuestionSubmissionId()))
+            .sorted(Comparator.comparingInt(questionSubmission -> questionIds.indexOf(questionSubmission.getQuestion().getQuestionId())))
+            .map(questionSubmission -> String.format(
+                "%sQuestion %d: %s",
+                attempt,
+                questionIds.indexOf(questionSubmission.getQuestion().getQuestionId()) + 1,
+                String.join("\n", commentsByQuestionSubmissionId.get(questionSubmission.getQuestionSubmissionId()))
+            ))
+            .collect(Collectors.joining("\n\n"));
+    }
+
+    // "Attempt 2, ", or nothing when the attempt isn't one of the student's submitted attempts
+    private String attemptPrefix(Submission submission) {
+        if (submission.getParticipant() == null || submission.getAssessment() == null) {
+            return StringUtils.EMPTY;
+        }
+
+        List<Long> attemptIds = submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(
+                submission.getParticipant().getParticipantId(), submission.getAssessment().getAssessmentId())
+            .stream()
+            .map(Submission::getSubmissionId)
+            .toList();
+        int attempt = attemptIds.indexOf(submission.getSubmissionId());
+
+        return attempt < 0 ? StringUtils.EMPTY : String.format("Attempt %d, ", attempt + 1);
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 isn't available", e);
         }
     }
 

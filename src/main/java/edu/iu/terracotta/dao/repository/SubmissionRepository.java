@@ -58,6 +58,17 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     @Query("delete from Submission s where s.submissionId = ?1")
     void deleteBySubmissionId(long submissionId);
 
+    // the hash of the comment last sent to the LMS with this submission's score, changed only if
+    // it's still the expected one: of two sends of the same submission at once, just one changes
+    // it, and only that one sends the comment. One statement, not a load-modify-save, and it
+    // doesn't change the version: grades can be sent in the background while the submission is
+    // being edited, and the edit is still saved. Returns 1 when it changed the hash, 0 when
+    // another send already had
+    @Modifying
+    @Transactional
+    @Query("UPDATE Submission s SET s.lmsCommentHash = ?3 WHERE s.submissionId = ?1 AND COALESCE(s.lmsCommentHash, '') = COALESCE(?2, '')")
+    int replaceLmsCommentHash(long submissionId, String expectedLmsCommentHash, String lmsCommentHash);
+
     // holds the submission's row until the transaction ends, without reloading it or checking its
     // version, so a student's overlapping saves of the same attempt take turns (see
     // QuestionSubmissionServiceImpl.postQuestionSubmissions)

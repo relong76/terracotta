@@ -1,5 +1,7 @@
 package edu.iu.terracotta.service.app.impl;
 
+import static org.mockito.Mockito.inOrder;
+import org.mockito.InOrder;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -71,6 +73,23 @@ class LmsGradeSyncSenderImplTest {
 
         verify(submissionService).sendSubmissionGradeToLmsWithLti(latestAttempt, false);
         verify(submissionService, never()).sendSubmissionGradeToLmsWithLti(changedAttempt, false);
+    }
+
+    // graders' comments go with their own attempt's score
+    @Test
+    void testSendsAnEarlierAttemptWithAChangedCommentBeforeTheLatestAttempt() throws Exception {
+        Submission commentedAttempt = attempt(326L);
+        Submission latestAttempt = attempt(358L);
+        when(submissionRepository.findBySubmissionId(326L)).thenReturn(commentedAttempt);
+        when(submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(1347L, 7L))
+            .thenReturn(List.of(commentedAttempt, latestAttempt));
+        when(submissionService.hasUnsentLmsComment(commentedAttempt)).thenReturn(true);
+
+        sender.send(326L, false);
+
+        InOrder inOrder = inOrder(submissionService);
+        inOrder.verify(submissionService).sendSubmissionGradeToLmsWithLti(commentedAttempt, false);
+        inOrder.verify(submissionService).sendSubmissionGradeToLmsWithLti(latestAttempt, false);
     }
 
     @Test
