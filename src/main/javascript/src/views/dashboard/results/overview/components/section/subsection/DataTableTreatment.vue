@@ -20,13 +20,10 @@
             class="treatment-title"
           >
             {{ title(item) }}
-            <v-chip
+            <ConditionChip
               v-if="shouldShowConditionChip(item)"
-              :color="conditionColorForTreatment(item)"
-              density="compact"
-            >
-              {{ conditionNameForTreatment(item) }}
-            </v-chip>
+              :name="conditionNameForTreatment(item)"
+            />
           </span>
         </td>
         <td
@@ -89,13 +86,10 @@
               <span class="mobile-label">Treatment</span>
               <span class="mobile-value">
                 {{ title(item) }}
-                <v-chip
+                <ConditionChip
                   v-if="shouldShowConditionChip(item)"
-                  :color="conditionColorForTreatment(item)"
-                  density="compact"
-                >
-                  {{ conditionNameForTreatment(item) }}
-                </v-chip>
+                  :name="conditionNameForTreatment(item)"
+                />
               </span>
             </div>
             <div class="mobile-field">
@@ -141,10 +135,10 @@ import { computed } from "vue";
 
 import ToolTip from "@/components/ToolTip.vue";
 import { assignment as useAssignmentStore } from "@/store/assignment.module";
-import { condition as useConditionStore } from "@/store/condition.module";
 import { experiment as useExperimentStore } from "@/store/experiment.module";
 import { exposures as useExposuresStore } from "@/store/exposures.module";
 import { round, percent } from "@/helpers/dashboard/utils.js";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 defineOptions({
   name: "DataTableTreatment"
@@ -168,7 +162,6 @@ const props = defineProps({
 const treatments = computed(() => props.item?.treatments?.rows || []);
 
 const assignments = computed(() => useAssignmentStore().assignments);
-const conditionColorMapping = computed(() => useConditionStore().conditionColorMapping);
 const conditions = computed(() => useExperimentStore().conditions);
 const exposures = computed(() => useExposuresStore().exposures);
 
@@ -195,8 +188,6 @@ const conditionNameForTreatment = treatment => {
   return condition?.conditionName || "";
 };
 
-const conditionColorForTreatment = treatment =>
-  conditionColorMapping.value[conditionNameForTreatment(treatment)];
 
 const shouldShowConditionChip = treatment =>
   !singleConditionExperiment.value &&

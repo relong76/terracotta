@@ -15,18 +15,14 @@
       >
         {{ group }} will receive
 
-        <v-chip
+        <ConditionChip
+          :name="groupConditionMap[group]"
           :color="conditionColorMapping[groupConditionMap[group]]"
-          variant="flat"
-          density="compact"
           class="ma-2"
-          label
-        >
-          {{ groupConditionMap[group] }}
-        </v-chip>
+        />
       </div>
 
-      <a
+      <ActionLink
         v-if="allGroups.length > maxDesignGroups"
         class="text-blue"
         @click="designExpanded = !designExpanded"
@@ -36,15 +32,17 @@
         </v-icon>
 
         <span>{{ designExpanded ? "Less" : "More" }}</span>
-      </a>
+      </ActionLink>
     </v-card>
   </div>
 </template>
 
 <script setup>
 import { ref, computed } from "vue";
+import ActionLink from "@/components/ActionLink.vue";
 
 import { naturalCompare } from "@/helpers/sort";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 const props = defineProps({
   exposure: {

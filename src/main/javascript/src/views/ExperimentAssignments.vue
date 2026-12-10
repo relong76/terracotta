@@ -119,6 +119,7 @@
 import { ref, computed, onMounted, nextTick, createApp, toRaw } from "vue";
 import { useRouter } from "vue-router";
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import { message as messageStatus } from "@/helpers/messaging/status.js";
 import {
@@ -466,16 +467,11 @@ const handleMoveAssignment = async (targetExposureId, assignment) => {
 };
 
 const handleDeleteAssignment = async (exposureId, assignment) => {
-  const result = await Swal.fire({
-    icon: "question",
-    text: `Are you sure you want to delete the assignment "${assignment.title}"?`,
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel",
-    cancelButtonColor: "#515961"
-  });
+  const confirmed = await confirmDelete(
+    `Are you sure you want to delete the assignment "${assignment.title}"?`
+  );
 
-  if (!result?.isConfirmed) {
+  if (!confirmed) {
     return;
   }
 
@@ -764,15 +760,11 @@ const handleEditMessageContainer = async (messageContainerId, exposureId) => {
 };
 
 const handleDeleteMessageContainer = async messageContainer => {
-  const result = await Swal.fire({
-    icon: "question",
-    text: `Are you sure you want to delete the message container "${messageContainer.title}"?`,
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel"
-  });
+  const confirmed = await confirmDelete(
+    `Are you sure you want to delete the message container "${messageContainer.title}"?`
+  );
 
-  if (!result?.isConfirmed) {
+  if (!confirmed) {
     return;
   }
 

@@ -81,28 +81,26 @@
       Next
     </v-btn>
   </v-form>
-  <v-card
+  <InfoNote
     v-if="singleConditionExperiment && deleteAllowed"
-    class="mt-6 pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-    variant="outlined"
+    class="mt-6"
   >
     <p>
       Once you click NEXT to leave this screen, you will be able to add, but not delete conditions,
       so please double-check that you have included what you need. To change your decisions beyond this point,
       you will need to create a new experiment.
     </p>
-  </v-card>
-  <v-card
+  </InfoNote>
+  <InfoNote
     v-if="!deleteAllowed"
-    class="mt-6 pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-    variant="outlined"
+    class="mt-6"
   >
     <p>
       Please note that you are not able to {{ !addAllowed ? "add or" : "" }} delete conditions,
       as you have previously completed {{ !addAllowed ? "your experiment design and participation settings" : "this section"}}.
       To {{ !addAllowed ? "add or" : "" }} delete conditions, please create a new experiment.
     </p>
-  </v-card>
+  </InfoNote>
 </div>
 </template>
 
@@ -114,6 +112,7 @@ import {
   onMounted,
   createApp
 } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import {
   useRoute,
@@ -122,6 +121,7 @@ import {
 } from "vue-router";
 
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 
 import ConditionDeleteAlert from "@/components/ConditionDeleteAlert.vue";
 
@@ -391,12 +391,12 @@ async function handleDeleteCondition(condition) {
     return;
   }
 
-  const result =
+  const confirmed =
     await displayDeleteConditionDialog(
       condition.name
     );
 
-  if (!result.isConfirmed) {
+  if (!confirmed) {
     return;
   }
 
@@ -413,13 +413,8 @@ async function handleDeleteCondition(condition) {
 async function displayDeleteConditionDialog(
   conditionName
 ) {
-  return Swal.fire({
-    icon: "question",
+  return confirmDelete({
     html: "<div id='alert-delete-condition'></div>",
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel",
-    cancelButtonColor: "#515961",
     didOpen: () => {
       const app = createApp(
         ConditionDeleteAlert,

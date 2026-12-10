@@ -60,25 +60,12 @@
                   Treatment
                 </h4>
 
-                <v-chip
+                <ConditionChip
                   v-if="container.messages.length > 1"
-                  :color="conditionColorMapping[getConditionName(message.conditionId)]"
-                  variant="flat"
-                  density="compact"
-                  label
-                >
-                  {{ getConditionName(message.conditionId) }}
-                </v-chip>
+                  :name="getConditionName(message.conditionId)"
+                />
 
-                <v-chip
-                  v-else
-                  color="lightgrey"
-                  variant="flat"
-                  density="compact"
-                  label
-                >
-                  Only One Version
-                </v-chip>
+                <OnlyOneVersionChip v-else />
               </div>
             </v-row>
           </v-col>
@@ -270,15 +257,10 @@
                                     <v-list-item-title>
                                       Message
 
-                                      <v-chip
+                                      <ConditionChip
                                         v-if="copyContainer.messages.length > 1"
-                                        :color="conditionColorMapping[getConditionName(copyMessage.conditionId)]"
-                                        variant="flat"
-                                        density="compact"
-                                        label
-                                      >
-                                        {{ getConditionName(copyMessage.conditionId) }}
-                                      </v-chip>
+                                        :name="getConditionName(copyMessage.conditionId)"
+                                      />
                                     </v-list-item-title>
                                   </v-list-item>
                                 </template>
@@ -447,12 +429,13 @@ import TipTapEditor from "@/components/editor/TipTapEditor.vue";
 import ToConsentedOnly from "@/views/messaging/components/form/ToConsentedOnly.vue";
 import Type from "@/views/messaging/components/form/Type.vue";
 
-import { condition as conditionModule } from "@/store/condition.module";
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { container as messagingMessageContainerModule } from "@/store/messaging/container.module";
 import { message as messagingMessageModule } from "@/store/messaging/message.module";
 import { conditionaltext as messagingConditionalTextModule } from "@/store/messaging/conditionaltext.module";
 import { alert as alertModule } from "@/store/alert.module";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
+import OnlyOneVersionChip from "@/components/chip/OnlyOneVersionChip.vue";
 
 defineOptions({
   name: "MessageEditor"
@@ -462,7 +445,6 @@ const route = useRoute();
 const router = useRouter();
 
 
-const conditionStore = conditionModule();
 const experimentStore = experimentModule();
 const messagingMessageContainerStore = messagingMessageContainerModule();
 const messagingMessageStore = messagingMessageModule();
@@ -486,7 +468,6 @@ const showPipedTextUploader = ref(false);
 const isUploadSuccessful = ref(false);
 const replyTo = ref(null);
 
-const conditionColorMapping = computed(() => conditionStore.conditionColorMapping || {});
 const experiment = computed(() => experimentStore.experiment);
 const allMessageContainers = computed(() => messagingMessageContainerStore.messageContainers || []);
 const allMessageRuleAssignments = computed(() => messagingMessageStore.assignments || []);

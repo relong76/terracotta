@@ -38,9 +38,8 @@
       </v-slide-group>
     </div>
 
-    <v-card
-      class="mt-5 pa-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="mt-5"
     >
       <p
         v-for="group in sortedGroups"
@@ -49,14 +48,12 @@
       >
         {{ group }} will receive
 
-        <v-chip
-          :color="conditionColorMapping[groupNameConditionMapping[group]]"
+        <ConditionChip
+          :name="groupNameConditionMapping[group]"
           class="ma-2"
-        >
-          {{ groupNameConditionMapping[group] }}
-        </v-chip>
+        />
       </p>
-    </v-card>
+    </InfoNote>
 
     <v-btn
       :to="{
@@ -82,6 +79,7 @@ import {
   watch,
   onMounted
 } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import {
   useRoute,
@@ -90,8 +88,8 @@ import {
 } from "vue-router";
 
 import { exposures as exposuresModule } from "@/store/exposures.module";
-import { condition as conditionModule } from "@/store/condition.module";
 import { naturalCompare } from "@/helpers/sort";
+import ConditionChip from "@/components/chip/ConditionChip.vue";
 
 defineOptions({
   name: "AssignmentExposureSets"
@@ -108,16 +106,11 @@ const route = useRoute();
 const router = useRouter();
 
 const exposuresStore = exposuresModule();
-const conditionStore = conditionModule();
 
 const selectedExposure = ref(null);
 
 const exposures = computed(() => {
   return exposuresStore.exposures || [];
-});
-
-const conditionColorMapping = computed(() => {
-  return conditionStore.conditionColorMapping || {};
 });
 
 const exposureType = computed(() => {

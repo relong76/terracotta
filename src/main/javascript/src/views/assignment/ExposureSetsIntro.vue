@@ -26,9 +26,8 @@
       Continue
     </v-btn>
 
-    <v-card
-      class="mt-10 pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="mt-10"
     >
       <p>
         <strong>Note:</strong>
@@ -38,12 +37,13 @@
         experimental outcomes, such as test performance, attendance, or other
         data, separately for each of the exposures.
       </p>
-    </v-card>
+    </InfoNote>
   </div>
 </template>
 
 <script setup>
 import { computed } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import {
   useRoute,

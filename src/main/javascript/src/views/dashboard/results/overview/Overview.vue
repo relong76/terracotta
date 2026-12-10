@@ -14,16 +14,15 @@
     v-if="isLoaded && (!hasOpenAssignments || hasAssignmentSubmissions)"
     class="alert-assignments my-0 mt-0 py-0"
   >
-    <v-card
-      class="no-assignments-open pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="no-assignments-open"
     >
       <p
         class="text"
       >
         <strong>Note:</strong> {{ alertText }}
       </p>
-    </v-card>
+    </InfoNote>
   </v-row>
   <v-row
     v-if="isLoaded"
@@ -52,6 +51,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import Assignments from "./components/section/Assignments.vue";
 import Conditions from "./components/section/Conditions.vue";
@@ -172,11 +172,6 @@ div.container-overview {
     }
     & .no-assignments-open {
       width: 100%;
-      background-color: #e3f2fd !important;
-      border-color: #1d9dff99 !important;
-      > .text {
-        padding-bottom: 0 !important;
-      }
     }
     &.row-overview-assignments {
       margin-top: 0 !important;

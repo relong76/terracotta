@@ -91,20 +91,20 @@
             variant="outlined"
           >
             {{ dataExportRequestAlert.text }}
-            <a
+            <ActionLink
               v-if="dataExportRequestAlert.showDownloadLink"
               @click="handleAlertDataExportDownloadRequest(dataExportRequestAlert.experimentId)"
               aria-label="download export file for experiment"
             >
               <b><i>Click here to download</i></b>.
-            </a>
-            <a
+            </ActionLink>
+            <ActionLink
               v-if="dataExportRequestAlert.showRecreateLink"
               @click="handleDataExportRequest(dataExportRequestAlert.experimentId)"
               aria-label="request new data export for experiment"
             >
               <b><i>Click here to download a new data export</i></b>.
-            </a>
+            </ActionLink>
           </v-alert>
         </div>
       </v-row>
@@ -271,10 +271,12 @@ import {
   onBeforeUnmount,
   nextTick
 } from "vue";
+import ActionLink from "@/components/ActionLink.vue";
 
 import { useRouter, onBeforeRouteLeave } from "vue-router";
 import dayjs from "@/plugins/dayjs";
 import Swal from "sweetalert2";
+import { confirmDelete } from "@/helpers/dialogs.js";
 import terracottaLogo from "@/assets/terracotta_logo.svg";
 
 import {
@@ -685,16 +687,11 @@ const handleDelete = async experiment => {
     return;
   }
 
-  const reallyDelete = await Swal.fire({
-    icon: "question",
-    text: `Do you really want to delete "${experiment.title}"?`,
-    showCancelButton: true,
-    confirmButtonText: "Yes, delete it",
-    cancelButtonText: "No, cancel",
-    cancelButtonColor: getColor("--swal-cancel")
-  });
+  const reallyDelete = await confirmDelete(
+    `Do you really want to delete "${experiment.title}"?`
+  );
 
-  if (!reallyDelete.isConfirmed) {
+  if (!reallyDelete) {
     return;
   }
 
