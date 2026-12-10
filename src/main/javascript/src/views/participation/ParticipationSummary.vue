@@ -89,7 +89,7 @@
           @click="panelExpansion"
         >
           <v-expansion-panel-title>
-            <strong>Component Title</strong>
+            <strong>Assignment Title</strong>
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
