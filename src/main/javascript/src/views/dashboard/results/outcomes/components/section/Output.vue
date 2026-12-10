@@ -6,16 +6,15 @@
     v-if="!displayOutput"
     class="my-0 mt-2 px-0"
   >
-    <v-card
-      class="no-outcomes-selected d-flex align-center pa-5 mx-auto rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="no-outcomes-selected"
     >
       <p
         class="ma-0 pa-0"
       >
         Results will appear here when you choose an outcome for your exposure set(s).
       </p>
-    </v-card>
+    </InfoNote>
   </v-row>
   <v-row>
     <graph
@@ -35,6 +34,7 @@
 
 <script setup>
 import { ref, computed } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import Graph from "./subsection/output/graph/Graph.vue";
 import Tables from "./subsection/output/table/Tables.vue";
@@ -71,12 +71,8 @@ div.container-output {
     width: 100%;
     margin: 10px 0;
   }
-  // set the background here: bg-blue-lighten-5 (a Vuetify color utility class) never
-  // generates any CSS in this project's build, which left the card white
   & .no-outcomes-selected {
     width: 100%;
-    background-color: map.get($blue, "lighten-5");
-    border-color: rgba(29, 157, 255, 0.6) !important;
   }
 }
 </style>
