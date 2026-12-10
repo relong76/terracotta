@@ -77,6 +77,10 @@ export const assessment = defineStore("assessment", {
       const pages = [{
         key: 0,
         pageBreakAfter: false,
+        // whether the student can go back to the previous page from this one
+        allowPreviousNavigation: false,
+        // whether the page break after this page lets the student come back to it
+        pageBreakAllowsPreviousNavigation: false,
         questions: [],
         questionStartIndex: 0
       }];
@@ -89,11 +93,14 @@ export const assessment = defineStore("assessment", {
 
         if (question.questionType === "PAGE_BREAK") {
           currentPage.pageBreakAfter = true;
+          currentPage.pageBreakAllowsPreviousNavigation = Boolean(question.allowPreviousNavigation);
 
           if (question.questionId !== lastQuestionId) {
             pages.push({
               key: pages.length,
               pageBreakAfter: false,
+              allowPreviousNavigation: Boolean(question.allowPreviousNavigation),
+              pageBreakAllowsPreviousNavigation: false,
               questions: [],
               questionStartIndex:
                 currentPage.questionStartIndex +

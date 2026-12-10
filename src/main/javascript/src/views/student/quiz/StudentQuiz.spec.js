@@ -397,6 +397,48 @@ describe("StudentQuiz", () => {
     expect(pagination.props("showSubmitButton")).toBe(true);
   });
 
+  it.each([
+    [true, true],
+    [false, false]
+  ])("lets a student go back past a page break whose allowPreviousNavigation is %s: %s", async (allowPreviousNavigation, shown) => {
+    const twoPageQuestions = [
+      { ...mcQuestion, questionId: 10, questionOrder: 1 },
+      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0, allowPreviousNavigation },
+      { questionId: 12, questionOrder: 3, questionType: "MC", html: "q2", points: 5, answers: [] }
+    ];
+
+    assessmentService.fetchAssessmentForSubmission.mockResolvedValue({
+      data: { assessmentId: 103, questions: twoPageQuestions }
+    });
+    mockReportStepByStep();
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    let pagination = wrapper.findComponent({ name: "StudentQuizPagination" });
+    // never on the first page
+    expect(pagination.props("showBackButton")).toBe(false);
+
+    await pagination.vm.$emit("next");
+    await flushPromises();
+
+    pagination = wrapper.findComponent({ name: "StudentQuizPagination" });
+    expect(pagination.props("showBackButton")).toBe(shown);
+    expect(pagination.props("disableBackButton")).toBe(!shown);
+
+    if (shown) {
+      await pagination.vm.$emit("back");
+      await flushPromises();
+
+      expect(wrapper.findComponent({ name: "StudentQuizQuestionCard" }).props("question").questionId).toBe(10);
+    }
+  });
+
   it("submits the quiz: saves new answers, reports the submission, and shows the submitted state", async () => {
     mockReportStepByStep();
     submissionService.createQuestionSubmissions.mockResolvedValue({ status: 201, data: {} });
@@ -1111,7 +1153,7 @@ describe("StudentQuiz", () => {
   it("navigates backward through question pages using the pagination component's back event", async () => {
     const twoPageQuestions = [
       { ...mcQuestion, questionId: 10, questionOrder: 1 },
-      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0 },
+      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0, allowPreviousNavigation: true },
       { questionId: 12, questionOrder: 3, questionType: "MC", html: "q2", points: 5, answers: [] }
     ];
     previewService.treatmentPreview.mockResolvedValue({
@@ -1137,8 +1179,8 @@ describe("StudentQuiz", () => {
     await flushPromises();
 
     let pagination = wrapper.findComponent({ name: "StudentQuizPagination" });
-    expect(pagination.props("showBackButton")).toBe(true);
-    expect(pagination.props("disableBackButton")).toBe(true);
+    // preview follows the page break settings: nothing to go back to on the first page
+    expect(pagination.props("showBackButton")).toBe(false);
 
     await pagination.vm.$emit("next");
     await flushPromises();
@@ -1157,6 +1199,43 @@ describe("StudentQuiz", () => {
     expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
 
     pagination = wrapper.findComponent({ name: "StudentQuizPagination" });
+    expect(pagination.props("disableBackButton")).toBe(true);
+  });
+
+  it("hides Previous in preview after a page break that doesn't allow it", async () => {
+    const twoPageQuestions = [
+      { ...mcQuestion, questionId: 10, questionOrder: 1 },
+      { questionId: 11, questionOrder: 2, questionType: "PAGE_BREAK", points: 0, allowPreviousNavigation: false },
+      { questionId: 12, questionOrder: 3, questionType: "MC", html: "q2", points: 5, answers: [] }
+    ];
+    previewService.treatmentPreview.mockResolvedValue({
+      data: {
+        treatment: { treatmentId: 55, conditionId: 66, assessmentDto: { assessmentId: 77, questions: twoPageQuestions } },
+        submission: { submissionId: 88 }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: {
+        experimentId: "1",
+        preview: true,
+        previewConditionId: "66",
+        previewTreatmentId: "55",
+        previewId: "9",
+        ownerId: "owner-1"
+      },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    await wrapper.findComponent({ name: "StudentQuizPagination" }).vm.$emit("next");
+    await flushPromises();
+
+    const pagination = wrapper.findComponent({ name: "StudentQuizPagination" });
+    expect(wrapper.findComponent({ name: "StudentQuizQuestionCard" }).props("question").questionId).toBe(12);
+    expect(pagination.props("showBackButton")).toBe(false);
     expect(pagination.props("disableBackButton")).toBe(true);
   });
 

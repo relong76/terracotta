@@ -87,6 +87,23 @@ describe("assessment store", () => {
       expect(pages[1].questionStartIndex).toBe(1);
     });
 
+    it("questionPages carries each page break's allowPreviousNavigation setting to the pages on either side", () => {
+      store.setAssessment({
+        questions: [
+          { questionId: 1, questionOrder: 1, questionType: "MC" },
+          { questionId: 2, questionOrder: 2, questionType: "PAGE_BREAK", allowPreviousNavigation: true },
+          { questionId: 3, questionOrder: 3, questionType: "ESSAY" },
+          { questionId: 4, questionOrder: 4, questionType: "PAGE_BREAK", allowPreviousNavigation: false },
+          { questionId: 5, questionOrder: 5, questionType: "ESSAY" }
+        ]
+      });
+
+      const pages = store.questionPages;
+
+      expect(pages.map(page => page.allowPreviousNavigation)).toEqual([false, true, false]);
+      expect(pages.map(page => page.pageBreakAllowsPreviousNavigation)).toEqual([true, false, false]);
+    });
+
     it("questionPages does not start a new page if the trailing question is a PAGE_BREAK", () => {
       store.setAssessment({
         questions: [

@@ -5,7 +5,7 @@
     </v-col>
 
     <v-col cols="auto">
-      Page break
+      Page break<template v-if="allowPreviousNavigation"> (students can go back to the previous page)</template>
     </v-col>
 
     <v-col class="d-flex flex-column justify-center">
@@ -17,6 +17,13 @@
 <script setup>
 defineOptions({
   name: "PageBreak"
+});
+
+defineProps({
+  allowPreviousNavigation: {
+    type: Boolean,
+    default: false
+  }
 });
 </script>
 

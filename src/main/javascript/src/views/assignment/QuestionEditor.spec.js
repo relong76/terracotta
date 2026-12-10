@@ -167,6 +167,46 @@ describe("QuestionEditor", () => {
     expect(assessmentService.updateQuestions).toHaveBeenCalled();
   });
 
+  it.each([
+    ["Yes", { isConfirmed: true }, true],
+    ["No", { isDenied: true }, false]
+  ])("asks whether to allow the previous page and saves %s on the new page break", async (_, choice, allowPreviousNavigation) => {
+    swalFire.mockResolvedValueOnce(choice);
+    const question = buildQuestion({ questionOrder: 0 });
+    const wrapper = await mountEditor(question, [question]);
+    const items = await openQuestionMenu(wrapper);
+
+    items.find(item => item.textContent.includes("Add page break after question"))
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flushPromises();
+
+    const { assessmentService } = await import("@/services");
+    expect(swalFire).toHaveBeenCalledWith(expect.objectContaining({
+      text: "Allow navigation to previous page?",
+      confirmButtonText: "Yes",
+      denyButtonText: "No",
+      cancelButtonText: "Cancel"
+    }));
+    expect(assessmentService.createQuestion).toHaveBeenLastCalledWith(
+      "1", "4", "2", "3", 1, "PAGE_BREAK", 0, "", null, allowPreviousNavigation
+    );
+  });
+
+  it("adds no page break when the previous page question is cancelled", async () => {
+    swalFire.mockResolvedValueOnce({ isDismissed: true });
+    const question = buildQuestion({ questionOrder: 0 });
+    const wrapper = await mountEditor(question, [question]);
+    const items = await openQuestionMenu(wrapper);
+    const { assessmentService } = await import("@/services");
+    assessmentService.createQuestion.mockClear();
+
+    items.find(item => item.textContent.includes("Add page break after question"))
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flushPromises();
+
+    expect(assessmentService.createQuestion).not.toHaveBeenCalled();
+  });
+
   it("prompts for confirmation and deletes the question when confirmed", async () => {
     const question = buildQuestion();
     const wrapper = await mountEditor(question, [question]);

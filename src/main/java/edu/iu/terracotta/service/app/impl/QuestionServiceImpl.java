@@ -194,6 +194,7 @@ public class QuestionServiceImpl implements QuestionService {
         questionDto.setPoints(question.getPoints());
         questionDto.setAssessmentId(question.getAssessment().getUuid());
         questionDto.setQuestionType(question.getQuestionType().name());
+        questionDto.setAllowPreviousNavigation(question.isAllowPreviousNavigation());
         questionDto.setIntegration(integrationService.toDto(question.getIntegration()));
 
         if (QuestionTypes.MC == question.getQuestionType()) {
@@ -243,6 +244,7 @@ public class QuestionServiceImpl implements QuestionService {
         question.setPoints(questionDto.getPoints());
         question.setQuestionOrder(questionDto.getQuestionOrder());
         question.setQuestionType(questionType);
+        question.setAllowPreviousNavigation(questionType == QuestionTypes.PAGE_BREAK && questionDto.isAllowPreviousNavigation());
         Optional<Assessment> assessment = Optional.ofNullable(assessmentRepository.findByUuid(questionDto.getAssessmentId()));
 
         if (assessment.isEmpty()) {
@@ -269,6 +271,7 @@ public class QuestionServiceImpl implements QuestionService {
             QuestionDto questionDto = entry.getValue();
             question.setHtml(questionDto.getHtml());
             question.setQuestionOrder(questionDto.getQuestionOrder());
+            question.setAllowPreviousNavigation(question.getQuestionType() == QuestionTypes.PAGE_BREAK && questionDto.isAllowPreviousNavigation());
 
             if (questionDto.getPoints() < 0) {
                 throw new NegativePointsException("Error 142: The point value cannot be negative.");

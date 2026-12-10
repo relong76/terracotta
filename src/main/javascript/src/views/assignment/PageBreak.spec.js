@@ -10,6 +10,12 @@ describe("PageBreak", () => {
     expect(wrapper.text()).toContain("Page break");
   });
 
+  it("says when students can go back to the previous page", () => {
+    expect(mountComponent(PageBreak).text()).not.toContain("previous page");
+    expect(mountComponent(PageBreak, { props: { allowPreviousNavigation: true } }).text())
+      .toContain("Page break (students can go back to the previous page)");
+  });
+
   it("renders a divider on either side of the label", () => {
     const wrapper = mountComponent(PageBreak);
 
