@@ -73,6 +73,12 @@ body {
   & a:not(.v-btn) {
     color: map.get($blue, "primary") !important;
   }
+
+  // browsers only show the link cursor for an anchor with an href; every href-less
+  // anchor in the app is a click-handled link (edit, download, view assignment, ...)
+  & a:not([href]) {
+    cursor: pointer;
+  }
 }
 
 .v-btn {
