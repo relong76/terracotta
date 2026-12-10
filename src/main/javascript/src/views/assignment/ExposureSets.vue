@@ -38,9 +38,8 @@
       </v-slide-group>
     </div>
 
-    <v-card
-      class="mt-5 pa-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="mt-5"
     >
       <p
         v-for="group in sortedGroups"
@@ -54,7 +53,7 @@
           class="ma-2"
         />
       </p>
-    </v-card>
+    </InfoNote>
 
     <v-btn
       :to="{
@@ -80,6 +79,7 @@ import {
   watch,
   onMounted
 } from "vue";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import {
   useRoute,

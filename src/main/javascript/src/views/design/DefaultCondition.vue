@@ -71,9 +71,8 @@
       </v-btn>
     </form>
 
-    <v-card
-      class="mt-15 pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
+    <InfoNote
+      class="mt-15"
     >
       <p>
         <strong>Note:</strong>
@@ -83,13 +82,14 @@
         component students would complete during the normal conduct of the
         course.
       </p>
-    </v-card>
+    </InfoNote>
   </div>
 </template>
 
 <script setup>
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import { condition as conditionModule } from "@/store/condition.module";
 import { navigation as navigationModule } from "@/store/navigation.module";

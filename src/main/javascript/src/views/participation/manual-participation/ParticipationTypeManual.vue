@@ -8,10 +8,7 @@
       we've set you up to select students who are enrolled in your class.
     </h1>
 
-    <v-card
-      class="pt-5 px-5 mx-auto bg-blue-lighten-5 rounded-lg"
-      variant="outlined"
-    >
+    <InfoNote>
       <p>
         <strong>Tip:</strong>
         If you are working with minors, we suggest you collect parental consents
@@ -22,7 +19,7 @@
           class="link-download-template"
         >download a permission template here</a>. <!-- don't format this -->
       </p>
-    </v-card>
+    </InfoNote>
 
     <div class="mt-5">
       <v-btn
@@ -46,6 +43,7 @@
 <script setup>
 import { computed } from "vue";
 import { useRouter } from "vue-router";
+import InfoNote from "@/components/alert/InfoNote.vue";
 
 import { configuration as configurationModule } from "@/store/configuration.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
