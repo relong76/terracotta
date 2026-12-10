@@ -23,6 +23,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.hibernate.annotations.BatchSize;
@@ -73,17 +74,19 @@ public class Submission extends UuidAwareEntity {
     // a page of submissions (e.g. working out which are graded) loads these 100 submissions at a
     // time, instead of one query per submission
     @BatchSize(size = 100)
+    @Builder.Default
     @OneToMany(
         mappedBy = "submission",
         orphanRemoval = true
     )
-    private List<QuestionSubmission> questionSubmissions;
+    private List<QuestionSubmission> questionSubmissions = new ArrayList<>();
 
+    @Builder.Default
     @OneToMany(
         mappedBy = "submission",
         orphanRemoval = true
     )
-    private List<SubmissionComment> submissionComments;
+    private List<SubmissionComment> submissionComments = new ArrayList<>();
 
     @OneToOne(mappedBy = "submission", fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)
