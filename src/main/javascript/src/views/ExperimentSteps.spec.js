@@ -120,6 +120,66 @@ describe("ExperimentSteps", () => {
     });
   });
 
+  it("sends Back from the summary past Distribution for an All conditions experiment", async () => {
+    routeRef.name = "ParticipationSummary";
+    routeRef.meta = {
+      currentSection: "participation",
+      currentStep: "participation_summary",
+      previousStep: "ParticipationDistribution",
+      previousStepSingleCondition: "ExperimentParticipationSelectionMethod",
+      stepActionText: null
+    };
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: {
+        experimentId: 5,
+        exposureType: "WITHIN",
+        participationType: "AUTO",
+        conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+      }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      const back = wrapper
+        .findAllComponents({ name: "RouterLink" })
+        .find(link => link.text().includes("Back"));
+
+      expect(back.props("to")).toEqual({ name: "ExperimentParticipationSelectionMethod" });
+    });
+  });
+
+  it("keeps Back from the summary on Distribution for an Only one condition experiment", async () => {
+    routeRef.name = "ParticipationSummary";
+    routeRef.meta = {
+      currentSection: "participation",
+      currentStep: "participation_summary",
+      previousStep: "ParticipationDistribution",
+      previousStepSingleCondition: "ExperimentParticipationSelectionMethod",
+      stepActionText: null
+    };
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: {
+        experimentId: 5,
+        exposureType: "BETWEEN",
+        participationType: "AUTO",
+        conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+      }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      const back = wrapper
+        .findAllComponents({ name: "RouterLink" })
+        .find(link => link.text().includes("Back"));
+
+      expect(back.props("to")).toEqual({ name: "ParticipationDistribution" });
+    });
+  });
+
   it("fetches the experiment by the route's experimentId on mount", async () => {
     mountSteps();
 
@@ -146,6 +206,25 @@ describe("ExperimentSteps", () => {
     expect(steps.props("currentSection")).toBe("design");
     expect(steps.props("currentStep")).toBe("conditions");
     expect(steps.props("participationType")).toBe("CONSENT");
+  });
+
+  it.each([
+    ["a single condition", { exposureType: "BETWEEN", conditions: [{ conditionId: 1 }] }, true],
+    ["an All conditions", { exposureType: "WITHIN", conditions: [{ conditionId: 1 }, { conditionId: 2 }] }, true],
+    ["an Only one condition", { exposureType: "BETWEEN", conditions: [{ conditionId: 1 }, { conditionId: 2 }] }, false]
+  ])("tells the sidebar whether %s experiment skips Distribution", async (_, experiment, skipped) => {
+    experimentService.getById.mockResolvedValue({
+      status: 200,
+      data: { experimentId: 5, participationType: "AUTO", ...experiment }
+    });
+
+    const wrapper = mountSteps();
+
+    await vi.waitFor(() => {
+      expect(wrapper.findComponent({ name: "Steps" }).exists()).toBe(true);
+    });
+
+    expect(wrapper.findComponent({ name: "Steps" }).props("skipDistribution")).toBe(skipped);
   });
 
   // TCOTA-1017: design and participation keep their pre-Vue 3 centered, half-width column;

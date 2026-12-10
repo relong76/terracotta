@@ -82,15 +82,15 @@ describe("ParticipationSummary", () => {
 
   it("shows the consent-specific panels only for CONSENT participation", () => {
     const consentWrapper = mountView({ participationType: "CONSENT" });
-    expect(consentWrapper.text()).toContain("Component Title");
+    expect(consentWrapper.text()).toContain("Assignment Title");
     expect(consentWrapper.text()).toContain("Informed Consent");
 
     const manualWrapper = mountView({ participationType: "MANUAL" });
-    expect(manualWrapper.text()).not.toContain("Component Title");
+    expect(manualWrapper.text()).not.toContain("Assignment Title");
     expect(manualWrapper.text()).not.toContain("Informed Consent");
   });
 
-  it("renders the consent assignment title inside the Component Title panel", async () => {
+  it("renders the consent assignment title inside the Assignment Title panel", async () => {
     const wrapper = mountView({
       participationType: "CONSENT",
       consent: { title: "Research Consent Form" }
@@ -98,7 +98,7 @@ describe("ParticipationSummary", () => {
 
     const titlePanelTrigger = wrapper
       .findAll(".v-expansion-panel-title")
-      .find(el => el.text().includes("Component Title"));
+      .find(el => el.text().includes("Assignment Title"));
     await titlePanelTrigger.trigger("click");
     await flush();
 

@@ -104,6 +104,8 @@ import PageLoading from "@/components/PageLoading.vue";
 import { participants as participantsModule } from "@/store/participants.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 
+import { skipsDistribution } from "@/helpers/distribution.js";
+
 defineOptions({
   name: "ParticipationTypeManualSelection"
 });
@@ -140,12 +142,8 @@ const getSaveExitPage = computed(() => {
   return editMode.value?.callerPage?.name || "Home";
 });
 
-const conditions = computed(() => {
-  return props.experiment.conditions || [];
-});
-
-const singleConditionExperiment = computed(() => {
-  return conditions.value.length === 1;
+const skipDistribution = computed(() => {
+  return skipsDistribution(props.experiment);
 });
 
 const groupParticipants = value => {
@@ -271,7 +269,7 @@ const saveExit = () => {
 
 const nextPage = toPage => {
   if (
-    singleConditionExperiment.value
+    skipDistribution.value
   ) {
     return "ParticipationSummary";
   }

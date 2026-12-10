@@ -10,6 +10,7 @@
             :current-section="currentSection"
             :current-step="currentStep"
             :participation-type="experiment.participationType"
+            :skip-distribution="skipsDistribution(experiment)"
           />
         </aside>
 
@@ -119,6 +120,8 @@ import Steps from "@/components/Steps.vue";
 import { experiment as experimentModule } from "@/store/experiment.module";
 import { navigation as navigationModule } from "@/store/navigation.module";
 
+import { skipsDistribution } from "@/helpers/distribution.js";
+
 defineOptions({
   name: "ExperimentSteps"
 });
@@ -167,8 +170,16 @@ const editModePage = computed(() => {
     return editMode.value.callerPage.name;
   }
 
+  // an "All conditions" experiment skips Distribution, so Back from the summary skips it too
+  const skipsPreviousStep =
+    singleConditionExperiment.value ||
+    (
+      experiment.value?.exposureType === "WITHIN" &&
+      route.meta.previousStep === "ParticipationDistribution"
+    );
+
   if (
-    singleConditionExperiment.value &&
+    skipsPreviousStep &&
     route.meta.previousStepSingleCondition
   ) {
     return route.meta.previousStepSingleCondition;

@@ -49,6 +49,21 @@ describe("ParticipationTypeAutoConfirm", () => {
     expect(buttons[0].props("to")).toEqual({ name: "ParticipationSummary" });
   });
 
+  it("links the Yes button to ParticipationSummary for an All conditions experiment", () => {
+    const wrapper = mountComponent(ParticipationTypeAutoConfirm, {
+      props: {
+        experiment: {
+          experimentId: 1,
+          exposureType: "WITHIN",
+          conditions: [{ conditionId: 1 }, { conditionId: 2 }]
+        }
+      }
+    });
+
+    const buttons = wrapper.findAllComponents({ name: "VBtn" });
+    expect(buttons[0].props("to")).toEqual({ name: "ParticipationSummary" });
+  });
+
   it("links the Yes button to ParticipationDistribution for a multi-condition experiment", () => {
     const wrapper = mountComponent(ParticipationTypeAutoConfirm, {
       props: {

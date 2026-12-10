@@ -324,6 +324,10 @@ const pollPrepareParticipationStatus = (experimentId, batchId, selectedParticipa
   );
 };
 
+const skipsDistributionStep = experiment =>
+  experiment.exposureType === "WITHIN" &&
+  !experiment.started;
+
 const setParticipationType = async type => {
   if (isLocked(type)) {
     return;
@@ -335,6 +339,15 @@ const setParticipationType = async type => {
     ...props.experiment,
     participationType: type
   };
+
+  // an "All conditions" experiment has no Distribution step, so it always distributes evenly
+  if (
+    experiment.exposureType === "WITHIN" &&
+    !experiment.started &&
+    (!experiment.distributionType || experiment.distributionType === "NOSET")
+  ) {
+    experiment.distributionType = "EVEN";
+  }
 
   const experimentId = experiment.experimentId;
   const step = "participation_type";
@@ -365,6 +378,26 @@ const setParticipationType = async type => {
         );
 
         return;
+      }
+
+      if (skipsDistributionStep(experiment)) {
+        // the Distribution step is what creates the experiment's groups, so report it here
+        // for an "All conditions" experiment, which never visits that page. Without groups
+        // the Design card is empty and students can't be placed in a group at launch
+        const distributionResponse = await apiStore.reportStep({
+          experimentId,
+          step: "distribution_type"
+        });
+
+        if (distributionResponse?.status !== 200) {
+          preparingParticipants.value = false;
+
+          await Swal.fire(
+            "There was an error preparing the groups for this experiment."
+          );
+
+          return;
+        }
       }
 
       const batchId = stepResponse?.data?.batchId;

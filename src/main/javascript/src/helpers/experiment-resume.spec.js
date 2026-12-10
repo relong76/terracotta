@@ -58,6 +58,14 @@ describe("experimentResumeRoute", () => {
     expect(experimentResumeRoute({ ...designed, participationType: "AUTO" })).toBe("ParticipationDistribution");
   });
 
+  it("never opens Distribution for an All conditions experiment", () => {
+    const within = { ...designed, exposureType: "WITHIN" };
+
+    expect(experimentResumeRoute({ ...within, participationType: "AUTO" })).toBe("ExperimentParticipationSelectionMethod");
+    expect(experimentResumeRoute({ ...within, participationType: "MANUAL" })).toBe("ExperimentParticipationSelectionMethod");
+    expect(experimentResumeRoute({ ...within, participationType: "AUTO", distributionType: "EVEN" })).toBeNull();
+  });
+
   it("returns null once design and participation are done", () => {
     expect(experimentResumeRoute({ ...designed, participationType: "AUTO", distributionType: "EVEN" })).toBeNull();
   });

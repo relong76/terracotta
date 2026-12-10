@@ -198,6 +198,30 @@ describe("ParticipationTypeManualSelection", () => {
     });
   });
 
+  it("skips straight to ParticipationSummary for an All conditions experiment", async () => {
+    participantService.getAll.mockResolvedValue([
+      buildParticipant(1, true)
+    ]);
+    participantService.updateParticipants.mockResolvedValue({ status: 200 });
+
+    const wrapper = await mountView({
+      exposureType: "WITHIN",
+      conditions: [{ conditionId: 1, name: "Control" }, { conditionId: 2, name: "Treatment" }]
+    });
+
+    const continueButton = wrapper
+      .findAllComponents({ name: "VBtn" })
+      .find(button => button.text() === "Continue");
+
+    await continueButton.trigger("click");
+    await flushPromises();
+
+    expect(push).toHaveBeenCalledWith({
+      name: "ParticipationSummary",
+      params: { experiment: 1 }
+    });
+  });
+
   it("shows an error alert when submitting participants fails", async () => {
     participantService.getAll.mockResolvedValue([
       buildParticipant(1, true)

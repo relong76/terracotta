@@ -94,6 +94,11 @@ const props = defineProps({
   participationType: {
     type: String,
     required: true
+  },
+  // single condition and "All conditions" experiments have no Distribution step
+  skipDistribution: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -140,6 +145,10 @@ const generateSteps = () => {
       key: "select_participants",
       name: "Select Participants"
     });
+  }
+
+  if (props.skipDistribution) {
+    return steps;
   }
 
   if (
