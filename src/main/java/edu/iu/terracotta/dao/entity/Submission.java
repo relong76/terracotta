@@ -24,6 +24,7 @@ import jakarta.persistence.Transient;
 import java.sql.Timestamp;
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -64,6 +65,9 @@ public class Submission extends UuidAwareEntity {
     )
     private Assessment assessment;
 
+    // a page of submissions (e.g. working out which are graded) loads these 100 submissions at a
+    // time, instead of one query per submission
+    @BatchSize(size = 100)
     @OneToMany(
         mappedBy = "submission",
         orphanRemoval = true

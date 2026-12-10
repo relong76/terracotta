@@ -405,6 +405,68 @@ describe("AssignmentScores", () => {
     expect(wrapper.text()).toContain("9");
   });
 
+  // [earlier attempt graded, latest attempt graded]
+  it.each([
+    ["MOST_RECENT", [true, true], "All submissions have been graded", "text-success"],
+    ["MOST_RECENT", [false, true], "All submissions have been graded", "text-success"],
+    ["MOST_RECENT", [true, false], "Some submissions are ungraded", null],
+    ["MOST_RECENT", [false, false], "No submissions have been graded", "text-error"],
+    ["HIGHEST", [true, true], "All submissions have been graded", "text-success"],
+    ["HIGHEST", [false, true], "Some submissions are ungraded", null],
+    ["HIGHEST", [false, false], "No submissions have been graded", "text-error"],
+    ["AVERAGE", [true, true], "All submissions have been graded", "text-success"],
+    ["AVERAGE", [true, false], "Some submissions are ungraded", null],
+    ["AVERAGE", [false, false], "No submissions have been graded", "text-error"]
+  ])("shows the %s grading status for attempts graded %j", async (scheme, [earlierGraded, latestGraded], label, colorClass) => {
+    const submission = (dateSubmitted, graded) => ({
+      participantId: 1, dateSubmitted, graded, alteredCalculatedGrade: 5,
+      totalAlteredGrade: 5, gradeOverridden: false, assessmentId: 500,
+      conditionId: 10, treatmentId: 100
+    });
+
+    assignmentService.fetchAssignment.mockResolvedValue({
+      assignmentId: 3,
+      title: "Assignment 1",
+      treatments: [{
+        treatmentId: 100,
+        assessmentDto: {
+          ...treatmentNoFile.assessmentDto,
+          multipleSubmissionScoringScheme: scheme,
+          // listed out of order so the latest attempt has to be found by date
+          submissions: [submission(2, latestGraded), submission(1, earlierGraded)].reverse()
+        }
+      }]
+    });
+
+    const wrapper = mount();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    const status = wrapper.find(".grading-status");
+    // the status icon sits after the student's name
+    expect(status.element.compareDocumentPosition(wrapper.find(".link-student-name").element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(status.attributes("aria-label")).toBe(label);
+    expect(status.classes()).toContain({
+      "All submissions have been graded": "mdi-check-circle",
+      "Some submissions are ungraded": "mdi-alert-circle",
+      "No submissions have been graded": "mdi-minus-circle"
+    }[label]);
+    if (colorClass) {
+      expect(status.classes()).toContain(colorClass);
+    } else {
+      // partly graded is the app's yellow, not the theme's orange warning color
+      expect(status.classes()).not.toContain("text-warning");
+      expect(status.attributes("style")).toContain("var(--yellow-base)");
+    }
+
+    // hovering the icon shows the same text as help
+    await status.trigger("mouseenter");
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain(label);
+    });
+    wrapper.unmount();
+  });
+
   it("shows a processing status and alert while a file archive is being prepared", async () => {
     assignmentService.fetchAssignment.mockResolvedValue({
       assignmentId: 3,

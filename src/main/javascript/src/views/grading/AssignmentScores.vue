@@ -144,6 +144,22 @@
                   >
                     {{ participant.user.displayName }}
                   </router-link>
+                  <v-tooltip
+                    :text="participant.gradingStatus.label"
+                    location="top"
+                  >
+                    <template #activator="{ props: tooltipProps }">
+                      <v-icon
+                        v-bind="tooltipProps"
+                        :color="participant.gradingStatus.color"
+                        :aria-label="participant.gradingStatus.label"
+                        class="grading-status ml-2"
+                        role="img"
+                      >
+                        {{ participant.gradingStatus.icon }}
+                      </v-icon>
+                    </template>
+                  </v-tooltip>
                 </td>
                 <td>
                   <span>{{ participant.scoreToDisplay }}</span>
@@ -213,6 +229,27 @@ const calculateScore = (subs, scheme) => {
   }
 };
 
+const GRADING_STATUSES = {
+  graded: { key: "graded", color: "success", icon: "mdi-check-circle", label: "All submissions have been graded" },
+  // the theme's warning color is orange, so use the app's yellow
+  partial: { key: "partial", color: "var(--yellow-base)", icon: "mdi-alert-circle", label: "Some submissions are ungraded" },
+  ungraded: { key: "ungraded", color: "error", icon: "mdi-minus-circle", label: "No submissions have been graded" }
+};
+
+// whether the submissions that make up the score have been graded: Most Recent only counts the
+// latest submission, every other scheme counts all of them
+const calculateGradingStatus = (subs, scheme) => {
+  const gradedCount = subs.filter(s => s.graded).length;
+
+  if (!gradedCount) return GRADING_STATUSES.ungraded;
+
+  const fullyGraded = scheme === "MOST_RECENT"
+    ? getLatestSubmission(subs).graded
+    : gradedCount === subs.length;
+
+  return fullyGraded ? GRADING_STATUSES.graded : GRADING_STATUSES.partial;
+};
+
 const getLatestSubmission = subs => {
   if (!subs.length) return null;
   return [...subs].sort(byDateSubmitted).reverse()[0];
@@ -232,7 +269,8 @@ const getParticipantWithSubmission = (participantList, treatment) => {
     return {
       ...p,
       submission: getLatestSubmission(subs),
-      scoreToDisplay: calculateScore(subs, treatment.assessmentDto.multipleSubmissionScoringScheme)
+      scoreToDisplay: calculateScore(subs, treatment.assessmentDto.multipleSubmissionScoringScheme),
+      gradingStatus: calculateGradingStatus(subs, treatment.assessmentDto.multipleSubmissionScoringScheme)
     };
   });
 };

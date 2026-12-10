@@ -39,6 +39,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -904,6 +905,68 @@ public class SubmissionServiceImplTest extends BaseTest {
         verify(integrationLaunchService).buildUrl(submission, 0, submission.getIntegration());
     }
 
+    // toDto graded flag
+
+    @Test
+    public void testToDtoGradedWhenSubmittedAndNothingNeedsGrading() {
+        when(submission.getDateSubmitted()).thenReturn(new Timestamp(System.currentTimeMillis()));
+
+        assertTrue(submissionService.toDto(submission, false, false).isGraded());
+    }
+
+    @Test
+    public void testToDtoNotGradedWhenAnEssayStillNeedsGrading() {
+        when(submission.getDateSubmitted()).thenReturn(new Timestamp(System.currentTimeMillis()));
+        when(question.getQuestionType()).thenReturn(QuestionTypes.ESSAY);
+        when(question.getPoints()).thenReturn(5F);
+        when(questionSubmission.getAlteredGrade()).thenReturn(null);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+    }
+
+    @Test
+    public void testToDtoNotGradedWhenNotSubmitted() {
+        when(submission.getDateSubmitted()).thenReturn(null);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+    }
+
+    // a submission just started at a student's launch is new, not loaded from the database, so it
+    // has no question submissions list yet
+    @Test
+    public void testToDtoOfANewSubmissionDoesntReadItsQuestionSubmissions() {
+        when(submission.getDateSubmitted()).thenReturn(null);
+        when(submission.getQuestionSubmissions()).thenReturn(null);
+        clearInvocations(submission);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+        verify(submission, never()).getQuestionSubmissions();
+    }
+
+    // a page of submissions works graded out from one lookup of those still waiting on a grade,
+    // without reading each submission's questions
+    @Test
+    public void testToDtoGradedFromTheSubmissionsAwaitingManualGrade() {
+        when(submission.getDateSubmitted()).thenReturn(new Timestamp(System.currentTimeMillis()));
+        clearInvocations(submission);
+
+        assertFalse(submissionService.toDto(submission, false, false, Set.of(1L)).isGraded());
+        assertTrue(submissionService.toDto(submission, false, false, Set.of(2L)).isGraded());
+        assertTrue(submissionService.toDto(submission, false, false, Set.of()).isGraded());
+        verify(submission, never()).getQuestionSubmissions();
+
+        // the instructor overrode the whole submission's grade
+        when(assessmentSubmissionService.isGradeAltered(submission)).thenReturn(true);
+        assertTrue(submissionService.toDto(submission, false, false, Set.of(1L)).isGraded());
+    }
+
+    @Test
+    public void testFindSubmissionIdsAwaitingManualGrade() {
+        when(questionSubmissionRepository.findSubmissionIdsAwaitingManualGrade(5L, List.of(QuestionTypes.ESSAY, QuestionTypes.FILE))).thenReturn(List.of(1L, 2L));
+
+        assertEquals(Set.of(1L, 2L), submissionService.findSubmissionIdsAwaitingManualGrade(5L));
+    }
+
     // isManualGradingNeeded
 
     @Test
@@ -920,6 +983,13 @@ public class SubmissionServiceImplTest extends BaseTest {
         when(questionSubmission.getAlteredGrade()).thenReturn(null);
 
         assertTrue(submissionService.isManualGradingNeeded(submission));
+    }
+
+    @Test
+    public void testIsManualGradingNeededFalseWithNoQuestionSubmissions() {
+        when(submission.getQuestionSubmissions()).thenReturn(null);
+
+        assertFalse(submissionService.isManualGradingNeeded(submission));
     }
 
     @Test
