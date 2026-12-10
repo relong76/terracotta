@@ -498,6 +498,92 @@ describe("SelectionMethod", () => {
     }
   });
 
+  it("reports the Distribution step for an All conditions experiment, so its groups are created", async () => {
+    vi.useFakeTimers();
+
+    try {
+      experimentService.update.mockResolvedValue({ status: 200 });
+      apiService.reportStep.mockResolvedValue({
+        status: 200,
+        data: { batchId: BATCH_ID, status: "COMPLETED" }
+      });
+
+      const wrapper = mountComponent(SelectionMethod, {
+        props: { experiment: buildExperiment({ exposureType: "WITHIN", distributionType: "NOSET" }) }
+      });
+
+      const selectButtons = wrapper.findAllComponents({ name: "VBtn" });
+      await selectButtons[2].trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(apiService.reportStep.mock.calls.map(call => call[1])).toEqual([
+        "participation_type",
+        "distribution_type"
+      ]);
+      expect(push).toHaveBeenCalled();
+
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the Distribution step to its own page for an Only one condition experiment", async () => {
+    vi.useFakeTimers();
+
+    try {
+      experimentService.update.mockResolvedValue({ status: 200 });
+      apiService.reportStep.mockResolvedValue({
+        status: 200,
+        data: { batchId: BATCH_ID, status: "COMPLETED" }
+      });
+
+      const wrapper = mountComponent(SelectionMethod, {
+        props: { experiment: buildExperiment({ exposureType: "BETWEEN" }) }
+      });
+
+      const selectButtons = wrapper.findAllComponents({ name: "VBtn" });
+      await selectButtons[2].trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(apiService.reportStep.mock.calls.map(call => call[1])).toEqual(["participation_type"]);
+
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows an error and does not navigate when an All conditions experiment's groups can't be created", async () => {
+    vi.useFakeTimers();
+
+    try {
+      experimentService.update.mockResolvedValue({ status: 200 });
+      apiService.reportStep
+        .mockResolvedValueOnce({ status: 200, data: { batchId: BATCH_ID, status: "COMPLETED" } })
+        .mockResolvedValueOnce({ status: 500 });
+
+      const wrapper = mountComponent(SelectionMethod, {
+        props: { experiment: buildExperiment({ exposureType: "WITHIN", distributionType: "NOSET" }) }
+      });
+
+      const selectButtons = wrapper.findAllComponents({ name: "VBtn" });
+      await selectButtons[2].trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(Swal.fire).toHaveBeenCalledWith(
+        "There was an error preparing the groups for this experiment."
+      );
+      expect(push).not.toHaveBeenCalled();
+
+      wrapper.unmount();
+    } finally {
+      // clearAllMocks keeps queued Once responses, which would leak into the next test
+      apiService.reportStep.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
   it("shows an error alert and does not navigate when the save fails", async () => {
     experimentService.update.mockResolvedValue({
       status: 400,
