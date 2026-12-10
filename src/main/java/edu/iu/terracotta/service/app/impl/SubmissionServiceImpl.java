@@ -306,12 +306,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         submissionDto.setQuestionSubmissionDtoList(Collections.emptyList());
         submissionDto.setSubmissionCommentDtoList(Collections.emptyList());
         submissionDto.setGradeOverridden(submission.isGradeOverridden());
-        // a submitted submission is graded once nothing in it is waiting on the instructor. Given the
-        // assessment's submissions still waiting on a grade, it's worked out without a query
-        boolean manualGradingNeeded = submissionIdsAwaitingManualGrade == null
-            ? isManualGradingNeeded(submission)
-            : !assessmentSubmissionService.isGradeAltered(submission) && submissionIdsAwaitingManualGrade.contains(submission.getSubmissionId());
-        submissionDto.setGraded(submission.getDateSubmitted() != null && !manualGradingNeeded);
+        submissionDto.setGraded(isGraded(submission, submissionIdsAwaitingManualGrade));
         submissionDto.setIntegrationFeedbackEnabled(false);
 
         // build launch URL for any integration-type submissions
@@ -737,13 +732,29 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
     }
 
+    // a submitted submission is graded once nothing in it is waiting on the instructor. Given the
+    // assessment's submissions still waiting on a grade, it's worked out without a query. One that
+    // isn't submitted isn't graded, and isn't checked: a submission just started at launch hasn't
+    // been loaded from the database, so it has no question submissions to look at yet
+    private boolean isGraded(Submission submission, Set<Long> submissionIdsAwaitingManualGrade) {
+        if (submission.getDateSubmitted() == null) {
+            return false;
+        }
+
+        boolean manualGradingNeeded = submissionIdsAwaitingManualGrade == null
+            ? isManualGradingNeeded(submission)
+            : !assessmentSubmissionService.isGradeAltered(submission) && submissionIdsAwaitingManualGrade.contains(submission.getSubmissionId());
+
+        return !manualGradingNeeded;
+    }
+
     @Override
     public boolean isManualGradingNeeded(Submission submission) {
         // MANUALLY_GRADED_QUESTION_TYPES, for one submission
         // If the submission's grade has been altered, then the entire submission has been manually graded.
         // If any of the ESSAY/FILE questions with positive max points have a null alteredGrade, then the assessment still needs to be manually graded.
         return !assessmentSubmissionService.isGradeAltered(submission)
-            && submission.getQuestionSubmissions().stream()
+            && CollectionUtils.emptyIfNull(submission.getQuestionSubmissions()).stream()
                 .anyMatch(
                     qs -> {
                         return (qs.getQuestion().getQuestionType() == QuestionTypes.ESSAY || qs.getQuestion().getQuestionType() == QuestionTypes.FILE)

@@ -1125,6 +1125,18 @@ public class SubmissionServiceImplTest extends BaseTest {
         assertFalse(submissionService.toDto(submission, false, false).isGraded());
     }
 
+    // a submission just started at a student's launch is new, not loaded from the database, so it
+    // has no question submissions list yet
+    @Test
+    public void testToDtoOfANewSubmissionDoesntReadItsQuestionSubmissions() {
+        when(submission.getDateSubmitted()).thenReturn(null);
+        when(submission.getQuestionSubmissions()).thenReturn(null);
+        clearInvocations(submission);
+
+        assertFalse(submissionService.toDto(submission, false, false).isGraded());
+        verify(submission, never()).getQuestionSubmissions();
+    }
+
     // a page of submissions works graded out from one lookup of those still waiting on a grade,
     // without reading each submission's questions
     @Test
@@ -1165,6 +1177,13 @@ public class SubmissionServiceImplTest extends BaseTest {
         when(questionSubmission.getAlteredGrade()).thenReturn(null);
 
         assertTrue(submissionService.isManualGradingNeeded(submission));
+    }
+
+    @Test
+    public void testIsManualGradingNeededFalseWithNoQuestionSubmissions() {
+        when(submission.getQuestionSubmissions()).thenReturn(null);
+
+        assertFalse(submissionService.isManualGradingNeeded(submission));
     }
 
     @Test
