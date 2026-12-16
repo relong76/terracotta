@@ -23,6 +23,11 @@ public class RetakeDetails {
     private Integer submissionAttemptsCount;
     private String retakeNotAllowedReason;
     private Float lastAttemptScore;
+    // whether the submissions the score is made of are all graded: every submitted attempt for
+    // Average and Cumulative, otherwise the latest. Sent even when the student can't view their
+    // submissions, so the page can still say a grade is graded but not posted yet. Null before
+    // anything is submitted
+    private Boolean graded;
 
     public enum RetakeNotAllowedReason {
 

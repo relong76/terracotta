@@ -10,9 +10,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import edu.iu.terracotta.dao.entity.QuestionSubmission;
+import edu.iu.terracotta.dao.model.enums.QuestionTypes;
 import jakarta.persistence.LockModeType;
 
 import java.util.UUID;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +22,18 @@ import java.util.Optional;
 public interface QuestionSubmissionRepository extends JpaRepository<QuestionSubmission, Long> {
 
     QuestionSubmission findByUuid(UUID uuid);
+
+    // the assessment's submissions with an essay or file question worth points that has no grade
+    // yet: the same test as SubmissionService.isManualGradingNeeded, before a whole-submission
+    // override, for every submission at once
+    @Query("""
+        select distinct qs.submission.submissionId from QuestionSubmission qs
+        where qs.submission.assessment.assessmentId = :assessmentId
+            and qs.question.questionType in :questionTypes
+            and qs.question.points > 0
+            and qs.alteredGrade is null
+        """)
+    List<Long> findSubmissionIdsAwaitingManualGrade(@Param("assessmentId") long assessmentId, @Param("questionTypes") Collection<QuestionTypes> questionTypes);
 
 
     @Query("select e.questionSubmissionId from QuestionSubmission e where e.uuid = ?1")

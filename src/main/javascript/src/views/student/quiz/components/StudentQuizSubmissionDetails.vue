@@ -16,7 +16,17 @@
         <template #append><span>{{ dateSubmitted }}</span></template>
       </v-list-item>
       <v-list-item>
-        <template #prepend><strong>Current Score</strong></template>
+        <template #prepend>
+          <strong>Current Score</strong>
+          <!-- styled like the Only One Version chip -->
+          <v-chip
+            v-if="scoreStatus"
+            color="#616161"
+            variant="tonal"
+            density="compact"
+            class="score-status ml-3"
+          >{{ scoreStatus }}</v-chip>
+        </template>
         <template #append><span>{{ currentScore }}</span></template>
       </v-list-item>
       <v-list-item>
@@ -34,6 +44,14 @@ defineProps({
   allowedAttempts: { type: [String, Number], default: " - " },
   dateSubmitted: { type: String, default: "" },
   currentScore: { type: String, default: "" },
-  keptScore: { type: String, default: "" }
+  keptScore: { type: String, default: "" },
+  // a tag next to Current Score, e.g. "Not yet graded" or "Grade not yet posted"
+  scoreStatus: { type: String, default: "" }
 });
 </script>
+
+<style scoped>
+.score-status {
+  text-transform: none;
+}
+</style>

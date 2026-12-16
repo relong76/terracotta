@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -25,6 +26,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -51,6 +53,10 @@ public class Submission extends UuidAwareEntity {
     private boolean lateSubmission;
     private boolean gradeOverridden;
 
+    // SHA-256 of the grader's comment last sent to the LMS with this submission's score
+    @Column(name = "lms_comment_hash", length = 64)
+    private String lmsCommentHash;
+
     @ManyToOne(optional = false)
     @JoinColumn(
         name = "participant_id",
@@ -65,6 +71,9 @@ public class Submission extends UuidAwareEntity {
     )
     private Assessment assessment;
 
+    // a page of submissions (e.g. working out which are graded) loads these 100 submissions at a
+    // time, instead of one query per submission
+    @BatchSize(size = 100)
     @Builder.Default
     @OneToMany(
         mappedBy = "submission",

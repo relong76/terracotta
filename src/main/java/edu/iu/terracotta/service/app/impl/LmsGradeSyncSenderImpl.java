@@ -37,9 +37,21 @@ public class LmsGradeSyncSenderImpl implements LmsGradeSyncSender {
             return;
         }
 
-        Submission latestAttempt = latestSubmittedAttempt(submission);
+        List<Submission> submittedAttempts = submittedAttempts(submission);
+        Submission latestAttempt = submittedAttempts.isEmpty() ? submission : submittedAttempts.getLast();
 
         try {
+            // graders' comments are kept per attempt and go with that attempt's score: an earlier
+            // attempt whose comment changed is sent too, before the latest one, so the LMS ends up
+            // with the latest attempt's details
+            for (Submission attempt : submittedAttempts) {
+                if (attempt != latestAttempt && submissionService.hasUnsentLmsComment(attempt)) {
+                    // deepcode ignore Ssrf: grades go to the AGS line item and token endpoints of the platform, which come from the stored PlatformDeployment and the verified LTI launch claims, never from this request
+                    submissionService.sendSubmissionGradeToLmsWithLti(attempt, student);
+                    log.info("Sent the grade and comment for submission ID: [{}] to the LMS", attempt.getSubmissionId());
+                }
+            }
+
             // deepcode ignore Ssrf: grades go to the AGS line item and token endpoints of the platform, which come from the stored PlatformDeployment and the verified LTI launch claims, never from this request
             submissionService.sendSubmissionGradeToLmsWithLti(latestAttempt, student);
             log.info("Sent the grade for submission ID: [{}] to the LMS", latestAttempt.getSubmissionId());
@@ -50,18 +62,17 @@ public class LmsGradeSyncSenderImpl implements LmsGradeSyncSender {
     }
 
     /**
-     * The attempt a student's grade is sent with. The LMS keeps one grade per student per
-     * assignment, and its score is worked out across all of their attempts, so it goes with their
-     * latest submitted attempt's details (its submitted date and whether it still needs grading)
-     * whichever attempt changed. An attempt that was never submitted is sent as it is, as before.
+     * The student's submitted attempts at this assessment, oldest first. The LMS keeps one grade
+     * per student per assignment, and its score is worked out across all of their attempts, so it
+     * goes with their latest submitted attempt's details (its submitted date and whether it still
+     * needs grading) whichever attempt changed. An attempt that was never submitted is sent as it
+     * is, as before.
      */
-    private Submission latestSubmittedAttempt(Submission submission) {
-        List<Submission> submittedAttempts = submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(
+    private List<Submission> submittedAttempts(Submission submission) {
+        return submissionRepository.findByParticipant_IdAndAssessment_AssessmentIdAndDateSubmittedNotNullOrderByDateSubmitted(
             submission.getParticipant().getParticipantId(),
             submission.getAssessment().getAssessmentId()
         );
-
-        return submittedAttempts.isEmpty() ? submission : submittedAttempts.getLast();
     }
 
 }

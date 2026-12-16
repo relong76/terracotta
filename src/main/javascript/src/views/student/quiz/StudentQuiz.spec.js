@@ -999,6 +999,192 @@ describe("StudentQuiz", () => {
     expect(submissionDetails.props("allowedAttempts")).toBe(expected);
   });
 
+  // [earlier attempt graded, latest attempt graded], with the latest attempt shown
+  it.each([
+    ["MOST_RECENT", [false, true], true, ""],
+    ["MOST_RECENT", [true, false], true, "Not yet graded"],
+    ["HIGHEST", [false, true], true, ""],
+    ["HIGHEST", [true, false], true, "Not yet graded"],
+    ["AVERAGE", [true, true], true, ""],
+    ["AVERAGE", [false, true], true, "Not yet graded"],
+    ["CUMULATIVE", [false, true], true, "Not yet graded"],
+    ["CUMULATIVE", [true, true], false, "Grade not yet posted"],
+    ["MOST_RECENT", [true, true], false, "Grade not yet posted"],
+    ["MOST_RECENT", [true, false], false, "Not yet graded"]
+  ])("tags the %s current score for attempts graded %j with responses viewable %s as %j", async (scheme, [earlierGraded, latestGraded], viewable, expected) => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 2 },
+          multipleSubmissionScoringScheme: scheme,
+          // listed newest first, so the latest attempt has to be found by date
+          submissions: [
+            { submissionId: 202, dateSubmitted: 2000, dateCreated: 1500, totalAlteredGrade: 8, graded: latestGraded },
+            { submissionId: 201, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 6, graded: earlierGraded }
+          ],
+          maxPoints: 10,
+          allowStudentViewResponses: viewable
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe(expected);
+  });
+
+  it("tags the current score by the attempt the student chose to view, for Most Recent", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 2 },
+          multipleSubmissionScoringScheme: "MOST_RECENT",
+          submissions: [
+            { submissionId: 201, experimentId: "1", conditionId: 11, treatmentId: 12, assessmentId: 13, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 6, graded: false },
+            { submissionId: 202, experimentId: "1", conditionId: 11, treatmentId: 12, assessmentId: 13, dateSubmitted: 2000, dateCreated: 1500, totalAlteredGrade: 8, graded: true }
+          ],
+          maxPoints: 10,
+          allowStudentViewResponses: true
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("scoreStatus")).toBe("");
+
+    await wrapper.findComponent({ name: "StudentQuizReadonlyBanner" }).vm.$emit("select-submission", 201);
+    await flushPromises();
+
+    expect(submissionDetails.props("scoreStatus")).toBe("Not yet graded");
+  });
+
+  // responses hidden: the submissions aren't sent, so the server's retakeDetails.graded decides
+  it.each([
+    [true, "Grade not yet posted"],
+    [false, "Not yet graded"]
+  ])("tags the current score from the server when the submissions are hidden and graded is %s", async (graded, expected) => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: true, submissionAttemptsCount: 1, lastAttemptScore: 0, graded },
+          maxPoints: 18,
+          numOfSubmissions: 0,
+          allowStudentViewResponses: false
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe(expected);
+  });
+
+  it.each([
+    ["viewing responses is off", { allowStudentViewResponses: false }],
+    ["the view window hasn't opened yet", { allowStudentViewResponses: true, studentViewResponsesAfter: Date.now() + 1000000 }]
+  ])("shows a dash instead of the scores when %s", async (_desc, fields) => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          // what an older server, or a submission still in the page, would give: the page hides it anyway
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 1, lastAttemptScore: 16, keptScore: 8, graded: true },
+          submissions: [
+            { submissionId: 201, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 16, graded: true }
+          ],
+          maxPoints: 18,
+          ...fields
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("currentScore")).toBe(" - ");
+    expect(submissionDetails.props("keptScore")).toBe(" - ");
+    expect(submissionDetails.props("scoreStatus")).toBe("Grade not yet posted");
+  });
+
+  it("shows the scores once responses are viewable", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 1, lastAttemptScore: 16, keptScore: 8, graded: true },
+          maxPoints: 18,
+          allowStudentViewResponses: true
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("currentScore")).toBe("16 / 18");
+    expect(submissionDetails.props("keptScore")).toBe("8 / 18");
+    expect(submissionDetails.props("scoreStatus")).toBe("");
+  });
+
+  it("doesn't tag the current score before anything is submitted", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 0 },
+          submissions: [],
+          maxPoints: 10,
+          allowStudentViewResponses: false
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe("");
+  });
+
   it.each([
     ["viewing responses is disabled entirely", { allowStudentViewResponses: false }, true],
     ["viewing responses is enabled with no time window", { allowStudentViewResponses: true }, false],
