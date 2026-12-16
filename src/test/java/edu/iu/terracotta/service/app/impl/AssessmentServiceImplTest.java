@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -291,6 +292,49 @@ public class AssessmentServiceImplTest extends BaseTest {
 
         assertTrue(assessmentDto.getSubmissions() == null || assessmentDto.getSubmissions().isEmpty());
         assertTrue(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    // hidden responses and points: no scores, and no submissions (which carry each attempt's score)
+    @ParameterizedTest
+    @ValueSource(strings = {"off", "not open yet", "closed"})
+    public void testViewAssessmentLeavesOutTheScoresWhileResponsesAreHidden(String hidden) throws Exception {
+        Timestamp hourAgo = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
+        Timestamp hourFromNow = Timestamp.from(Instant.now().plus(1, ChronoUnit.HOURS));
+
+        switch (hidden) {
+            case "off" -> when(assessment.isAllowStudentViewResponses()).thenReturn(false);
+            case "not open yet" -> {
+                when(assessment.isAllowStudentViewResponses()).thenReturn(true);
+                when(assessment.getStudentViewResponsesAfter()).thenReturn(hourFromNow);
+            }
+            default -> {
+                when(assessment.isAllowStudentViewResponses()).thenReturn(true);
+                when(assessment.getStudentViewResponsesBefore()).thenReturn(hourAgo);
+            }
+        }
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertTrue(assessmentDto.getSubmissions() == null || assessmentDto.getSubmissions().isEmpty());
+        assertNull(assessmentDto.getRetakeDetails().getLastAttemptScore());
+        assertNull(assessmentDto.getRetakeDetails().getKeptScore());
+        assertEquals(1, assessmentDto.getRetakeDetails().getSubmissionAttemptsCount());
+        assertTrue(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    @Test
+    public void testViewAssessmentSendsTheScoresInsideTheResponsesWindow() throws Exception {
+        Timestamp hourAgo = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
+        Timestamp hourFromNow = Timestamp.from(Instant.now().plus(1, ChronoUnit.HOURS));
+        when(assessment.isAllowStudentViewResponses()).thenReturn(true);
+        when(assessment.getStudentViewResponsesAfter()).thenReturn(hourAgo);
+        when(assessment.getStudentViewResponsesBefore()).thenReturn(hourFromNow);
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertEquals(1, assessmentDto.getSubmissions().size());
+        assertEquals(1F, assessmentDto.getRetakeDetails().getLastAttemptScore());
+        assertEquals(1F, assessmentDto.getRetakeDetails().getKeptScore());
     }
 
     @Test

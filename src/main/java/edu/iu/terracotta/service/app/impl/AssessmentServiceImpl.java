@@ -199,6 +199,20 @@ public class AssessmentServiceImpl implements AssessmentService {
         return toDto(assessmentSaved, false, false, false, false, securedInfo);
     }
 
+    // whether the instructor lets students see their responses and points now: the setting is on, and
+    // today is inside its optional date window. The same rule as the student page's muted check
+    private boolean canViewResponses(Assessment assessment) {
+        if (!assessment.isAllowStudentViewResponses()) {
+            return false;
+        }
+
+        Timestamp now = Timestamp.from(Instant.now());
+        Timestamp after = assessment.getStudentViewResponsesAfter();
+        Timestamp before = assessment.getStudentViewResponsesBefore();
+
+        return (after == null || now.after(after)) && (before == null || now.before(before));
+    }
+
     // whether the submitted attempts the score is made of are graded: all of them for Average and
     // Cumulative, otherwise the latest
     private boolean isScoreGraded(Assessment assessment, List<SubmissionDto> submissionDtosSubmitted, Submission lastSubmission) {
@@ -247,7 +261,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .sorted(Comparator.comparingLong(Submission::getSubmissionId).reversed())
                 .findFirst();
 
-        if (lastSubmission.isPresent()) {
+        // the scores are left out while the instructor hides responses and points, so they aren't in
+        // the page's data either
+        if (lastSubmission.isPresent() && canViewSubmissions) {
             // set last submission score
             retakeDetails.setLastAttemptScore(submissionService.getSubmissionScore(lastSubmission.get()));
         }
@@ -256,7 +272,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             retakeDetails.setGraded(isScoreGraded(assessment, submissionDtosSubmitted, lastSubmission.get()));
         }
 
-        retakeDetails.setKeptScore(submissionService.getScoreFromMultipleSubmissions(participant, assessment));
+        if (canViewSubmissions) {
+            retakeDetails.setKeptScore(submissionService.getScoreFromMultipleSubmissions(participant, assessment));
+        }
+
         retakeDetails.setSubmissionAttemptsCount(submissionDtosSubmitted.size());
         assessmentDto.setRetakeDetails(retakeDetails);
 
@@ -930,7 +949,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         }
 
-        return toDto(assessment, participant, assessment.isAllowStudentViewResponses(), securedInfo);
+        return toDto(assessment, participant, canViewResponses(assessment), securedInfo);
     }
 
     @Override

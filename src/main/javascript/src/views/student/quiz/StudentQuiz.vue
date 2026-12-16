@@ -226,13 +226,16 @@ const timeBeforeSubmission = computed(() => {
   const time = toTimestamp(selectedSubmission.value?.dateSubmitted) - toTimestamp(selectedSubmission.value?.dateCreated);
   return Number.isNaN(time) ? "" : dayjs.duration(time, "milliseconds").humanize();
 });
+// shown in place of a score while the instructor hides responses and points
+const HIDDEN_SCORE = " - ";
 const currentScore = computed(() => {
+  if (muted.value) return HIDDEN_SCORE;
   const grade = selectedSubmission.value
     ? (selectedSubmission.value.totalAlteredGrade ?? selectedSubmission.value.alteredCalculatedGrade)
     : assignmentData.value?.retakeDetails?.lastAttemptScore;
   return `${round(grade)} / ${assignmentData.value?.maxPoints}`;
 });
-const keptScore = computed(() => `${assignmentData.value?.retakeDetails?.keptScore ? round(assignmentData.value.retakeDetails.keptScore) : 0} / ${assignmentData.value?.maxPoints}`);
+const keptScore = computed(() => muted.value ? HIDDEN_SCORE : `${assignmentData.value?.retakeDetails?.keptScore ? round(assignmentData.value.retakeDetails.keptScore) : 0} / ${assignmentData.value?.maxPoints}`);
 // the submissions that make up the current score: every submitted attempt for Average and
 // Cumulative, otherwise the attempt shown (the latest when none is chosen)
 const scoredSubmissions = computed(() => {

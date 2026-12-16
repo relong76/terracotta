@@ -1144,6 +1144,65 @@ describe("StudentQuiz", () => {
     expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe(expected);
   });
 
+  it.each([
+    ["viewing responses is off", { allowStudentViewResponses: false }],
+    ["the view window hasn't opened yet", { allowStudentViewResponses: true, studentViewResponsesAfter: Date.now() + 1000000 }]
+  ])("shows a dash instead of the scores when %s", async (_desc, fields) => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          // what an older server, or a submission still in the page, would give: the page hides it anyway
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 1, lastAttemptScore: 16, keptScore: 8, graded: true },
+          submissions: [
+            { submissionId: 201, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 16, graded: true }
+          ],
+          maxPoints: 18,
+          ...fields
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("currentScore")).toBe(" - ");
+    expect(submissionDetails.props("keptScore")).toBe(" - ");
+    expect(submissionDetails.props("scoreStatus")).toBe("Grade not yet posted");
+  });
+
+  it("shows the scores once responses are viewable", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 1, lastAttemptScore: 16, keptScore: 8, graded: true },
+          maxPoints: 18,
+          allowStudentViewResponses: true
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("currentScore")).toBe("16 / 18");
+    expect(submissionDetails.props("keptScore")).toBe("8 / 18");
+    expect(submissionDetails.props("scoreStatus")).toBe("");
+  });
+
   it("doesn't tag the current score before anything is submitted", async () => {
     mockReportStepByStep({
       view_assignment: {
