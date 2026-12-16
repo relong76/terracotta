@@ -251,7 +251,7 @@ const scoredSubmissions = computed(() => {
 // hasn't released grades yet (the same muted setting as the "not released the grades yet" banner)
 const scoreStatus = computed(() => {
   if (!scoredSubmissions.value.length) return "";
-  if (scoredSubmissions.value.some(s => !s.graded)) return "Not graded yet";
+  if (scoredSubmissions.value.some(s => !s.graded)) return "Not yet graded";
   return muted.value ? "Grade not posted yet" : "";
 });
 const muted = computed(() => {

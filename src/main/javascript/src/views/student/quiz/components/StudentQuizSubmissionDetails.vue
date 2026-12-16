@@ -18,10 +18,14 @@
       <v-list-item>
         <template #prepend>
           <strong>Current Score</strong>
-          <span
+          <!-- styled like the Only One Version chip -->
+          <v-chip
             v-if="scoreStatus"
+            color="#616161"
+            variant="tonal"
+            density="compact"
             class="score-status ml-3"
-          >{{ scoreStatus }}</span>
+          >{{ scoreStatus }}</v-chip>
         </template>
         <template #append><span>{{ currentScore }}</span></template>
       </v-list-item>
@@ -41,20 +45,13 @@ defineProps({
   dateSubmitted: { type: String, default: "" },
   currentScore: { type: String, default: "" },
   keptScore: { type: String, default: "" },
-  // a tag next to Current Score, e.g. "Not graded yet" or "Grade not posted yet"
+  // a tag next to Current Score, e.g. "Not yet graded" or "Grade not posted yet"
   scoreStatus: { type: String, default: "" }
 });
 </script>
 
-<style lang="scss" scoped>
+<style scoped>
 .score-status {
-  display: inline-block;
-  padding: 2px 12px;
-  border-radius: 9999px;
-  background-color: map.get($blue, "light");
-  color: rgba(0, 0, 0, 0.87);
-  font-size: 0.875rem;
-  line-height: 1.5;
-  white-space: nowrap;
+  text-transform: none;
 }
 </style>

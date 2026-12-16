@@ -1044,15 +1044,15 @@ describe("StudentQuiz", () => {
   // [earlier attempt graded, latest attempt graded], with the latest attempt shown
   it.each([
     ["MOST_RECENT", [false, true], true, ""],
-    ["MOST_RECENT", [true, false], true, "Not graded yet"],
+    ["MOST_RECENT", [true, false], true, "Not yet graded"],
     ["HIGHEST", [false, true], true, ""],
-    ["HIGHEST", [true, false], true, "Not graded yet"],
+    ["HIGHEST", [true, false], true, "Not yet graded"],
     ["AVERAGE", [true, true], true, ""],
-    ["AVERAGE", [false, true], true, "Not graded yet"],
-    ["CUMULATIVE", [false, true], true, "Not graded yet"],
+    ["AVERAGE", [false, true], true, "Not yet graded"],
+    ["CUMULATIVE", [false, true], true, "Not yet graded"],
     ["CUMULATIVE", [true, true], false, "Grade not posted yet"],
     ["MOST_RECENT", [true, true], false, "Grade not posted yet"],
-    ["MOST_RECENT", [true, false], false, "Not graded yet"]
+    ["MOST_RECENT", [true, false], false, "Not yet graded"]
   ])("tags the %s current score for attempts graded %j with responses viewable %s as %j", async (scheme, [earlierGraded, latestGraded], viewable, expected) => {
     mockReportStepByStep({
       view_assignment: {
@@ -1113,7 +1113,7 @@ describe("StudentQuiz", () => {
     await wrapper.findComponent({ name: "StudentQuizReadonlyBanner" }).vm.$emit("select-submission", 201);
     await flushPromises();
 
-    expect(submissionDetails.props("scoreStatus")).toBe("Not graded yet");
+    expect(submissionDetails.props("scoreStatus")).toBe("Not yet graded");
   });
 
   it("doesn't tag the current score before anything is submitted", async () => {
