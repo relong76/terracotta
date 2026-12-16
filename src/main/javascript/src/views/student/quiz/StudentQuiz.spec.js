@@ -1041,6 +1041,105 @@ describe("StudentQuiz", () => {
     expect(submissionDetails.props("allowedAttempts")).toBe(expected);
   });
 
+  // [earlier attempt graded, latest attempt graded], with the latest attempt shown
+  it.each([
+    ["MOST_RECENT", [false, true], true, ""],
+    ["MOST_RECENT", [true, false], true, "Not graded yet"],
+    ["HIGHEST", [false, true], true, ""],
+    ["HIGHEST", [true, false], true, "Not graded yet"],
+    ["AVERAGE", [true, true], true, ""],
+    ["AVERAGE", [false, true], true, "Not graded yet"],
+    ["CUMULATIVE", [false, true], true, "Not graded yet"],
+    ["CUMULATIVE", [true, true], false, "Grade not posted yet"],
+    ["MOST_RECENT", [true, true], false, "Grade not posted yet"],
+    ["MOST_RECENT", [true, false], false, "Not graded yet"]
+  ])("tags the %s current score for attempts graded %j with responses viewable %s as %j", async (scheme, [earlierGraded, latestGraded], viewable, expected) => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 2 },
+          multipleSubmissionScoringScheme: scheme,
+          // listed newest first, so the latest attempt has to be found by date
+          submissions: [
+            { submissionId: 202, dateSubmitted: 2000, dateCreated: 1500, totalAlteredGrade: 8, graded: latestGraded },
+            { submissionId: 201, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 6, graded: earlierGraded }
+          ],
+          maxPoints: 10,
+          allowStudentViewResponses: viewable
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe(expected);
+  });
+
+  it("tags the current score by the attempt the student chose to view, for Most Recent", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 2 },
+          multipleSubmissionScoringScheme: "MOST_RECENT",
+          submissions: [
+            { submissionId: 201, experimentId: "1", conditionId: 11, treatmentId: 12, assessmentId: 13, dateSubmitted: 1000, dateCreated: 500, totalAlteredGrade: 6, graded: false },
+            { submissionId: 202, experimentId: "1", conditionId: 11, treatmentId: 12, assessmentId: 13, dateSubmitted: 2000, dateCreated: 1500, totalAlteredGrade: 8, graded: true }
+          ],
+          maxPoints: 10,
+          allowStudentViewResponses: true
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    const submissionDetails = wrapper.findComponent({ name: "StudentQuizSubmissionDetails" });
+    expect(submissionDetails.props("scoreStatus")).toBe("");
+
+    await wrapper.findComponent({ name: "StudentQuizReadonlyBanner" }).vm.$emit("select-submission", 201);
+    await flushPromises();
+
+    expect(submissionDetails.props("scoreStatus")).toBe("Not graded yet");
+  });
+
+  it("doesn't tag the current score before anything is submitted", async () => {
+    mockReportStepByStep({
+      view_assignment: {
+        status: 200,
+        data: {
+          retakeDetails: { retakeAllowed: false, submissionAttemptsCount: 0 },
+          submissions: [],
+          maxPoints: 10,
+          allowStudentViewResponses: false
+        }
+      }
+    });
+
+    const wrapper = mountComponent(StudentQuiz, {
+      props: { experimentId: "1" },
+      global: { stubs: stubbedChildren }
+    });
+
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "StudentQuizSubmissionDetails" }).props("scoreStatus")).toBe("");
+  });
+
   it.each([
     ["viewing responses is disabled entirely", { allowStudentViewResponses: false }, true],
     ["viewing responses is enabled with no time window", { allowStudentViewResponses: true }, false],

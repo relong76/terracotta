@@ -24,6 +24,7 @@
           :date-submitted="selectedSubmissionDateSubmitted"
           :current-score="currentScore"
           :kept-score="keptScore"
+          :score-status="scoreStatus"
         />
       </v-col>
     </v-row>
@@ -232,6 +233,27 @@ const currentScore = computed(() => {
   return `${round(grade)} / ${assignmentData.value?.maxPoints}`;
 });
 const keptScore = computed(() => `${assignmentData.value?.retakeDetails?.keptScore ? round(assignmentData.value.retakeDetails.keptScore) : 0} / ${assignmentData.value?.maxPoints}`);
+// the submissions that make up the current score: every submitted attempt for Average and
+// Cumulative, otherwise the attempt shown (the latest when none is chosen)
+const scoredSubmissions = computed(() => {
+  const submitted = (assignmentData.value?.submissions || []).filter(s => s.dateSubmitted);
+
+  if (["AVERAGE", "CUMULATIVE"].includes(assignmentData.value?.multipleSubmissionScoringScheme)) {
+    return submitted;
+  }
+
+  const shown = selectedSubmission.value ||
+    [...submitted].sort((a, b) => toTimestamp(a.dateSubmitted) - toTimestamp(b.dateSubmitted)).at(-1);
+
+  return shown ? [shown] : [];
+});
+// a tag next to Current Score: whether it still waits on a grade, or is graded but the instructor
+// hasn't released grades yet (the same muted setting as the "not released the grades yet" banner)
+const scoreStatus = computed(() => {
+  if (!scoredSubmissions.value.length) return "";
+  if (scoredSubmissions.value.some(s => !s.graded)) return "Not graded yet";
+  return muted.value ? "Grade not posted yet" : "";
+});
 const muted = computed(() => {
   if (!assignmentData.value) return true;
   const { allowStudentViewResponses, studentViewResponsesAfter, studentViewResponsesBefore } = assignmentData.value;

@@ -16,7 +16,13 @@
         <template #append><span>{{ dateSubmitted }}</span></template>
       </v-list-item>
       <v-list-item>
-        <template #prepend><strong>Current Score</strong></template>
+        <template #prepend>
+          <strong>Current Score</strong>
+          <span
+            v-if="scoreStatus"
+            class="score-status ml-3"
+          >{{ scoreStatus }}</span>
+        </template>
         <template #append><span>{{ currentScore }}</span></template>
       </v-list-item>
       <v-list-item>
@@ -34,6 +40,21 @@ defineProps({
   allowedAttempts: { type: [String, Number], default: " - " },
   dateSubmitted: { type: String, default: "" },
   currentScore: { type: String, default: "" },
-  keptScore: { type: String, default: "" }
+  keptScore: { type: String, default: "" },
+  // a tag next to Current Score, e.g. "Not graded yet" or "Grade not posted yet"
+  scoreStatus: { type: String, default: "" }
 });
 </script>
+
+<style lang="scss" scoped>
+.score-status {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: 9999px;
+  background-color: map.get($blue, "light");
+  color: rgba(0, 0, 0, 0.87);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+</style>

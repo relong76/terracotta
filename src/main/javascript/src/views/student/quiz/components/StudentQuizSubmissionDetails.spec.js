@@ -43,4 +43,25 @@ describe("StudentQuizSubmissionDetails", () => {
 
     expect(wrapper.text()).toContain("Unlimited");
   });
+
+  it.each(["Not graded yet", "Grade not posted yet"])("shows the %s tag next to Current Score", status => {
+    const wrapper = mountComponent(StudentQuizSubmissionDetails, {
+      props: { currentScore: "0 / 1", scoreStatus: status }
+    });
+
+    const tag = wrapper.find(".score-status");
+    expect(tag.text()).toBe(status);
+
+    const row = tag.element.closest(".v-list-item");
+    expect(row.textContent).toContain("Current Score");
+    expect(row.textContent).toContain("0 / 1");
+  });
+
+  it("shows no tag when there's no score status", () => {
+    const wrapper = mountComponent(StudentQuizSubmissionDetails, {
+      props: { currentScore: "1 / 1" }
+    });
+
+    expect(wrapper.find(".score-status").exists()).toBe(false);
+  });
 });
