@@ -2,6 +2,8 @@ package edu.iu.terracotta.service.app.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -18,6 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -53,6 +56,7 @@ import edu.iu.terracotta.dao.exceptions.integrations.IntegrationNotFoundExceptio
 import edu.iu.terracotta.dao.exceptions.integrations.IntegrationNotMatchingException;
 import edu.iu.terracotta.dao.model.dto.AssessmentDto;
 import edu.iu.terracotta.dao.model.dto.QuestionDto;
+import edu.iu.terracotta.dao.model.dto.SubmissionDto;
 import edu.iu.terracotta.dao.model.enums.MultipleSubmissionScoringScheme;
 import edu.iu.terracotta.dao.model.enums.RegradeOption;
 import edu.iu.terracotta.exceptions.AssignmentAttemptException;
@@ -100,6 +104,9 @@ public class AssessmentServiceImplTest extends BaseTest {
     private AssessmentServiceImpl assessmentService;
 
     @Mock private Assessment assessment1;
+    @Mock private Submission earlierSubmission;
+
+    private Set<Submission> ungraded;
 
     private Method retrieveTreatmentAssessment;
     private Method validateRevealAssignmentResponsesSettings;
@@ -113,6 +120,16 @@ public class AssessmentServiceImplTest extends BaseTest {
 
         setup();
         clearInvocations(questionService, submissionService);
+        // a student's submissions as the real toDto describes them: graded unless listed in ungraded
+        ungraded = new HashSet<>();
+        when(submissionService.toDto(any(Submission.class), anyBoolean(), anyBoolean())).thenAnswer(invocation -> {
+            Submission described = invocation.getArgument(0);
+
+            return SubmissionDto.builder()
+                .submissionId(described.getUuid())
+                .graded(!ungraded.contains(described))
+                .build();
+        });
         // @InjectMocks only does constructor injection here, so the separate @PersistenceContext
         // EntityManager field is never populated unless set explicitly
         ReflectionTestUtils.setField(assessmentService, "entityManager", entityManager);
@@ -223,6 +240,79 @@ public class AssessmentServiceImplTest extends BaseTest {
         assessmentService.viewAssessment(1l, securedInfo);
 
         verify(submissionService).finalizeAndGrade(eq(submission.getSubmissionId()), eq(securedInfo), anyBoolean());
+    }
+
+    @Test
+    public void testViewAssessmentSaysTheLatestAttemptIsGraded() throws Exception {
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertTrue(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    @Test
+    public void testViewAssessmentSaysTheLatestAttemptIsntGradedForMostRecent() throws Exception {
+        givenAnEarlierAttempt();
+        ungraded.add(submission);
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertFalse(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    @Test
+    public void testViewAssessmentOnlyLooksAtTheLatestAttemptForHighest() throws Exception {
+        when(assessment.getMultipleSubmissionScoringScheme()).thenReturn(MultipleSubmissionScoringScheme.HIGHEST);
+        givenAnEarlierAttempt();
+        ungraded.add(earlierSubmission);
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertTrue(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = MultipleSubmissionScoringScheme.class, names = {"AVERAGE", "CUMULATIVE"})
+    public void testViewAssessmentNeedsEveryAttemptGradedForAverageAndCumulative(MultipleSubmissionScoringScheme scheme) throws Exception {
+        when(assessment.getMultipleSubmissionScoringScheme()).thenReturn(scheme);
+        givenAnEarlierAttempt();
+        ungraded.add(earlierSubmission);
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertFalse(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    // the page needs this most when responses are hidden, which is when it gets no submissions
+    @Test
+    public void testViewAssessmentSaysWhetherTheScoreIsGradedWhenResponsesAreHidden() throws Exception {
+        when(assessment.isAllowStudentViewResponses()).thenReturn(false);
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertTrue(assessmentDto.getSubmissions() == null || assessmentDto.getSubmissions().isEmpty());
+        assertTrue(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    @Test
+    public void testViewAssessmentLeavesGradedUnsetBeforeAnythingIsSubmitted() throws Exception {
+        when(submissionRepository.findByParticipant_IdAndAssessment_AssessmentId(anyLong(), anyLong())).thenReturn(Collections.emptyList());
+
+        AssessmentDto assessmentDto = assessmentService.viewAssessment(1l, securedInfo);
+
+        assertNull(assessmentDto.getRetakeDetails().getGraded());
+    }
+
+    // a second, earlier submitted attempt before the base test's submission
+    private void givenAnEarlierAttempt() {
+        // read before stubbing: Mockito can't stub one mock while calling another
+        long earlierSubmissionId = submission.getSubmissionId() - 1;
+        Timestamp earlierDateSubmitted = new Timestamp(submission.getDateSubmitted().getTime() - 60000);
+
+        when(earlierSubmission.getUuid()).thenReturn(UUID.randomUUID());
+        when(earlierSubmission.getSubmissionId()).thenReturn(earlierSubmissionId);
+        when(earlierSubmission.getDateSubmitted()).thenReturn(earlierDateSubmitted);
+        when(earlierSubmission.getQuestionSubmissions()).thenReturn(Collections.emptyList());
+        when(submissionRepository.findByParticipant_IdAndAssessment_AssessmentId(anyLong(), anyLong())).thenReturn(List.of(earlierSubmission, submission));
     }
 
     @Test

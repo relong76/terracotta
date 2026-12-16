@@ -45,7 +45,7 @@ defineProps({
   dateSubmitted: { type: String, default: "" },
   currentScore: { type: String, default: "" },
   keptScore: { type: String, default: "" },
-  // a tag next to Current Score, e.g. "Not yet graded" or "Grade not posted yet"
+  // a tag next to Current Score, e.g. "Not yet graded" or "Grade not yet posted"
   scoreStatus: { type: String, default: "" }
 });
 </script>

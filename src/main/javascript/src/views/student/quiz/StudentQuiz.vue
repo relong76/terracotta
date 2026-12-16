@@ -250,9 +250,15 @@ const scoredSubmissions = computed(() => {
 // a tag next to Current Score: whether it still waits on a grade, or is graded but the instructor
 // hasn't released grades yet (the same muted setting as the "not released the grades yet" banner)
 const scoreStatus = computed(() => {
-  if (!scoredSubmissions.value.length) return "";
-  if (scoredSubmissions.value.some(s => !s.graded)) return "Not yet graded";
-  return muted.value ? "Grade not posted yet" : "";
+  const graded = scoredSubmissions.value.length
+    ? scoredSubmissions.value.every(s => s.graded)
+    // the submissions aren't sent when the instructor hides responses, so the server says whether
+    // the score is graded (null before anything is submitted)
+    : assignmentData.value?.retakeDetails?.graded;
+
+  if (graded == null) return "";
+  if (!graded) return "Not yet graded";
+  return muted.value ? "Grade not yet posted" : "";
 });
 const muted = computed(() => {
   if (!assignmentData.value) return true;

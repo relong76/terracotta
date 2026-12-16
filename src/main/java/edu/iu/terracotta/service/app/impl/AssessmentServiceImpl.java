@@ -199,6 +199,22 @@ public class AssessmentServiceImpl implements AssessmentService {
         return toDto(assessmentSaved, false, false, false, false, securedInfo);
     }
 
+    // whether the submitted attempts the score is made of are graded: all of them for Average and
+    // Cumulative, otherwise the latest
+    private boolean isScoreGraded(Assessment assessment, List<SubmissionDto> submissionDtosSubmitted, Submission lastSubmission) {
+        MultipleSubmissionScoringScheme scheme = assessment.getMultipleSubmissionScoringScheme();
+
+        if (scheme == MultipleSubmissionScoringScheme.AVERAGE || scheme == MultipleSubmissionScoringScheme.CUMULATIVE) {
+            return submissionDtosSubmitted.stream().allMatch(SubmissionDto::isGraded);
+        }
+
+        return submissionDtosSubmitted.stream()
+            .filter(submissionDto -> lastSubmission.getUuid().equals(submissionDto.getSubmissionId()))
+            .findFirst()
+            .map(SubmissionDto::isGraded)
+            .orElse(false);
+    }
+
     private AssessmentDto toDto(Assessment assessment, Participant participant, boolean canViewSubmissions, SecuredInfo securedInfo) throws AssessmentNotMatchingException {
         AssessmentDto assessmentDto = toDto(assessment, null, false, false, false, false, securedInfo);
 
@@ -234,6 +250,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (lastSubmission.isPresent()) {
             // set last submission score
             retakeDetails.setLastAttemptScore(submissionService.getSubmissionScore(lastSubmission.get()));
+        }
+
+        if (lastSubmission.isPresent()) {
+            retakeDetails.setGraded(isScoreGraded(assessment, submissionDtosSubmitted, lastSubmission.get()));
         }
 
         retakeDetails.setKeptScore(submissionService.getScoreFromMultipleSubmissions(participant, assessment));

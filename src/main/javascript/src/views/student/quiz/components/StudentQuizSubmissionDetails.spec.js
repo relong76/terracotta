@@ -44,7 +44,7 @@ describe("StudentQuizSubmissionDetails", () => {
     expect(wrapper.text()).toContain("Unlimited");
   });
 
-  it.each(["Not yet graded", "Grade not posted yet"])("shows the %s tag next to Current Score", status => {
+  it.each(["Not yet graded", "Grade not yet posted"])("shows the %s tag next to Current Score", status => {
     const wrapper = mountComponent(StudentQuizSubmissionDetails, {
       props: { currentScore: "0 / 1", scoreStatus: status }
     });
