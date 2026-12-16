@@ -232,9 +232,10 @@ const calculateScore = (subs, scheme) => {
 
 const GRADING_STATUSES = {
   graded: { key: "graded", color: "success", icon: "mdi-check-circle", label: "All submissions have been graded" },
-  // the theme's warning color is orange, so use the app's yellow
+  // anything still needing grading gets a yellow exclamation; the theme's warning color is orange,
+  // so use the app's yellow
   partial: { key: "partial", color: "var(--yellow-base)", icon: "mdi-alert-circle", label: "Some submissions are ungraded" },
-  ungraded: { key: "ungraded", color: "error", icon: "mdi-minus-circle", label: "No submissions have been graded" }
+  ungraded: { key: "ungraded", color: "var(--yellow-base)", icon: "mdi-alert-circle", label: "No submissions have been graded" }
 };
 
 // whether the submissions that make up the score have been graded: Most Recent only counts the

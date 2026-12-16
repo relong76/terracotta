@@ -410,13 +410,13 @@ describe("AssignmentScores", () => {
     ["MOST_RECENT", [true, true], "All submissions have been graded", "text-success"],
     ["MOST_RECENT", [false, true], "All submissions have been graded", "text-success"],
     ["MOST_RECENT", [true, false], "Some submissions are ungraded", null],
-    ["MOST_RECENT", [false, false], "No submissions have been graded", "text-error"],
+    ["MOST_RECENT", [false, false], "No submissions have been graded", null],
     ["HIGHEST", [true, true], "All submissions have been graded", "text-success"],
     ["HIGHEST", [false, true], "Some submissions are ungraded", null],
-    ["HIGHEST", [false, false], "No submissions have been graded", "text-error"],
+    ["HIGHEST", [false, false], "No submissions have been graded", null],
     ["AVERAGE", [true, true], "All submissions have been graded", "text-success"],
     ["AVERAGE", [true, false], "Some submissions are ungraded", null],
-    ["AVERAGE", [false, false], "No submissions have been graded", "text-error"]
+    ["AVERAGE", [false, false], "No submissions have been graded", null]
   ])("shows the %s grading status for attempts graded %j", async (scheme, [earlierGraded, latestGraded], label, colorClass) => {
     const submission = (dateSubmitted, graded) => ({
       participantId: 1, dateSubmitted, graded, alteredCalculatedGrade: 5,
@@ -449,13 +449,14 @@ describe("AssignmentScores", () => {
     expect(status.classes()).toContain({
       "All submissions have been graded": "mdi-check-circle",
       "Some submissions are ungraded": "mdi-alert-circle",
-      "No submissions have been graded": "mdi-minus-circle"
+      "No submissions have been graded": "mdi-alert-circle"
     }[label]);
     if (colorClass) {
       expect(status.classes()).toContain(colorClass);
     } else {
-      // partly graded is the app's yellow, not the theme's orange warning color
+      // partly graded and ungraded are the app's yellow, not the theme's orange warning color
       expect(status.classes()).not.toContain("text-warning");
+      expect(status.classes()).not.toContain("text-error");
       expect(status.attributes("style")).toContain("var(--yellow-base)");
     }
 
