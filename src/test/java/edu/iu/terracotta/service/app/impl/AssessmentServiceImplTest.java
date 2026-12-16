@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import edu.iu.terracotta.base.BaseTest;
@@ -461,10 +462,15 @@ public class AssessmentServiceImplTest extends BaseTest {
         when(participantRepository.findByExperiment_ExperimentId(anyLong())).thenReturn(List.of(groupless));
         when(assessment.getSubmissions()).thenReturn(List.of(submitted));
 
+        when(submissionService.findSubmissionIdsAwaitingManualGrade(anyLong())).thenReturn(Set.of());
+
         assessmentDto = assessmentService.toDto(assessment, false, false, true, false, securedInfo);
 
         assertEquals(1L, assessmentDto.getSubmissionsCompletedCount());
         assertEquals(1L, assessmentDto.getSubmissionsExpected());
+        // which submissions are graded comes from one lookup for the assessment
+        verify(submissionService).findSubmissionIdsAwaitingManualGrade(assessment.getAssessmentId());
+        verify(submissionService).toDto(submitted, false, false, Set.of());
     }
 
     @Test
